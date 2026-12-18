@@ -246,6 +246,8 @@ const plainName = (s) => s.replace(/~/g, '');
 const NAND = (a) => (a.every(Boolean) ? 0 : 1);
 const AND = (a) => (a.every(Boolean) ? 1 : 0);
 const NOT = (a) => (a[0] ? 0 : 1);
+const OR = (a) => (a.some(Boolean) ? 1 : 0);
+const XOR = (a) => (a[0] ^ a[1]);
 // groups: [[in..., out], ...]
 const gateComb = (groups, fn) => (g) => {
   const o = {};
@@ -310,6 +312,51 @@ defIC({
     lab: [
       'MOD-N with 7490: its reset inputs R0(1),R0(2) are active-HIGH. AND the Q outputs that are 1 at count N (use two ANDs for 3 outputs) and feed R0.',
       'MOD-N with 7476: CLR is active-LOW, so use a NAND (7400/7410) of the Q\'s that are 1 at count N, or AND followed by a NOT.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7420 */
+defIC({
+  id: '7420', title: 'Dual 4-input NAND gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', 'NC', '1C', '1D', '1Y', 'GND', '2Y', '2A', '2B', 'NC', '2C', '2D', 'VCC'],
+  outputs: [6, 8],
+  comb: gateComb([[1, 2, 4, 5, 6], [9, 10, 12, 13, 8]], NAND),
+  info: {
+    desc: 'Two independent 4-input NAND gates.  Y = (A·B·C·D)\'',
+    table: ['A B C D | Y', 'any 0   | 1', '1 1 1 1 | 0'],
+    lab: [
+      'Ideal for Full Adder / Full Subtractor with 74138: feed 4 active-LOW decoder outputs directly into one 7420 gate to get Sum/Diff or Carry/Borrow.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7432 */
+defIC({
+  id: '7432', title: 'Quad 2-input OR gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'],
+  outputs: [3, 6, 8, 11],
+  comb: gateComb([[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], OR),
+  info: {
+    desc: 'Four independent 2-input OR gates.  Y = A + B',
+    table: ['A B | Y', '0 0 | 0', '0 1 | 1', '1 0 | 1', '1 1 | 1'],
+    lab: [
+      'Used for 4-variable logic expressions on a 4:1 MUX (74153) when an Entered Variable Map cell simplifies to C+D or C\'+D.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7486 */
+defIC({
+  id: '7486', title: 'Quad 2-input XOR gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'],
+  outputs: [3, 6, 8, 11],
+  comb: gateComb([[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], XOR),
+  info: {
+    desc: 'Four independent 2-input XOR gates.  Y = A ⊕ B',
+    table: ['A B | Y', '0 0 | 0', '0 1 | 1', '1 0 | 1', '1 1 | 0'],
+    lab: [
+      'Used for 4-variable logic expressions on a 4:1 MUX (74153) when an Entered Variable Map cell simplifies to C⊕D.',
     ],
   },
 });
