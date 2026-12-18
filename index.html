@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital IC Trainer Simulator — ML-222T style</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#cdd5da;color:#263238;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+button,input,textarea,select{font:inherit;color:inherit}
+
+/* ---------- toolbar ---------- */
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 16px;background:#fff;border-bottom:1px solid #b9c3c9;box-shadow:0 1px 6px rgba(0,0,0,.08);position:sticky;top:0;z-index:20}
+#bar .brand{font-weight:800;letter-spacing:.02em;margin-right:6px;color:#0b6b70}
+#bar button,.btnlike{border:1px solid #aebbc2;background:#f6f8f9;border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;line-height:1.2}
+#bar button:hover,.btnlike:hover{background:#e6eef2;border-color:#78909c}
+#bar button.armed{background:#ffebee;border-color:#e57373;color:#b71c1c}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
+.chk input{width:16px;height:16px;accent-color:#0b6b70}
+.sp{flex:1}
+.sw-label{font-size:12px;color:#607d8b;font-weight:600}
+#swatches{display:inline-flex;gap:5px;align-items:center}
+.swatch{width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #90a4ae;cursor:pointer;padding:0;font-size:10px;font-weight:800;color:#37474f}
+.swatch.auto{background:conic-gradient(#d32f2f,#e0b100,#2e9e5b,#2f6fdb,#8e44ad,#d32f2f)!important;color:#fff;text-shadow:0 0 2px #000}
+.swatch.sel{box-shadow:0 0 0 2px #0b6b70}
+#status{padding:6px 18px;font-size:13px;min-height:30px;display:flex;align-items:center}
+#status.hint{color:#546e7a}
+#status.note{color:#0b6b70;font-weight:600}
+#status.alerts{background:#fff4e5;border-bottom:1px solid #f0c987;flex-wrap:wrap;gap:2px 18px}
+#status .bad{color:#b71c1c;font-weight:700}
+#status .warn{color:#8a5a00;font-weight:600}
+
+/* ---------- board ---------- */
+#stage{flex:1;overflow-x:auto;padding:6px 14px 28px}
+#board{display:block;margin:0 auto;width:100%;max-width:1760px;min-width:1100px;height:auto;filter:drop-shadow(0 8px 22px rgba(0,0,0,.22));user-select:none;-webkit-user-select:none}
+svg text{user-select:none;-webkit-user-select:none;pointer-events:none}
+.face{fill:url(#gFace);stroke:#9aa8b0;stroke-width:1.5}
+.brand{font:800 20px system-ui,sans-serif;fill:#263238;letter-spacing:.05em}
+.brand2{font-weight:500;fill:#546e7a;font-size:16px;letter-spacing:.02em}
+.sub{font:12px system-ui,sans-serif;fill:#78909c}
+.panel{fill:#f9fafb;stroke:#b9c3c9;stroke-width:1.2}
+.ptitle{font:700 11.5px system-ui,sans-serif;letter-spacing:.09em;fill:#37474f}
+.psub{font-weight:500;letter-spacing:0;fill:#78909c;font-size:11px}
+.lbl{font:600 11px system-ui,sans-serif;fill:#37474f}
+.lbl.red{fill:#c62828}
+.num{font:700 13px system-ui,sans-serif;fill:#37474f}
+.tiny{font:10px system-ui,sans-serif;fill:#78909c}
+.pnum{font:600 10.5px ui-monospace,Menlo,Consolas,monospace;fill:#546e7a}
+.trace{stroke:#a9b5bc;stroke-width:3;stroke-linecap:round}
+.divider{stroke:#cfd8dc;stroke-width:1.2}
+.swhouse{fill:#cfd8dc;stroke:#90a4ae;stroke-width:1.2}
+.bezel{fill:none;stroke:#b0bec5;stroke-width:2.6}
+.lever{fill:#455a64;stroke:#263238;stroke-width:1;cursor:pointer;filter:url(#shadow)}
+.disp{fill:#171c1f;stroke:#0c1012;stroke-width:2}
+.seg{fill:#3a2421}
+.seg.on{fill:#ff5546;filter:drop-shadow(0 0 3px rgba(255,70,50,.95))}
+.led{stroke:#1d2a30;stroke-width:1.2}
+.led.r{fill:#ff2d20}
+.led.g{fill:#2ee66b}
+
+/* sockets + chips */
+.zif{fill:url(#gZif);stroke:#073c3f;stroke-width:1.5}
+.slot{cursor:pointer}
+.slotc{fill:#06292b}
+.zift{font:700 9px system-ui,sans-serif;fill:#7fc4c6;letter-spacing:.3em}
+.emptyt{font:800 13px system-ui,sans-serif;fill:#8fd1d3;letter-spacing:.2em}
+.emptys{font:11px system-ui,sans-serif;fill:#a9dcdd}
+.leg{fill:url(#gPin);stroke:#6b7c86;stroke-width:.6}
+.chip{fill:url(#gChip);stroke:#0c1216;stroke-width:1.5;filter:url(#shadow)}
+.notch{fill:#0f161b}
+.dot{fill:#0f161b;stroke:#3b4954}
+.chipname{font:800 15px ui-monospace,Menlo,Consolas,monospace;fill:#e6edf1;letter-spacing:.08em}
+.pl{font:600 8.6px ui-monospace,Menlo,Consolas,monospace;fill:#bccad2}
+.pl.vcc{fill:#ff8a80}.pl.gnd{fill:#9fb2bc}.pl.out{fill:#8be9a8}.pl.nc{fill:#5b6b75}
+.npbg{fill:#f59e0b}
+.npt{font:800 9px system-ui,sans-serif;fill:#3b2a00;letter-spacing:.1em}
+.mbtn{fill:#fff;stroke:#90a4ae;stroke-width:1.2}
+.btn.menu:hover .mbtn{fill:#e3f2fd;stroke:#1e88e5}
+.mtxt{font:700 12px ui-monospace,Menlo,Consolas,monospace;fill:#263238}
+.btn{cursor:pointer}
+
+/* jack level rings */
+.ring{fill:none;stroke-width:3;opacity:0}
+.ring.s-h{stroke:#ef4444;opacity:.95}
+.ring.s-l{stroke:#3b82f6;opacity:.95}
+.ring.s-x{stroke:#d946ef;opacity:1}
+.ring.s-f{stroke:#f59e0b;opacity:.95;stroke-width:2;stroke-dasharray:3 3}
+.hit{fill:transparent;cursor:crosshair;touch-action:none}
+.hit:hover{fill:rgba(14,165,233,.16);stroke:#0ea5e9;stroke-width:1.6}
+
+/* clock + mono */
+.fbtn{fill:#fff;stroke:#90a4ae;stroke-width:1.2}
+.fbtn.sel{fill:#0b6b70;stroke:#084c50}
+.ftxt{font:700 11px system-ui,sans-serif;fill:#37474f}
+.ftxt.sel{fill:#fff}
+.btn:hover .fbtn:not(.sel){fill:#e8f1f4}
+.mono{fill:#c62828;stroke:#7f1d1d;stroke-width:2;filter:url(#shadow)}
+.mono.down{fill:#8e1b1b;transform-box:fill-box;transform-origin:center;transform:scale(.93)}
+.monot{font:800 13px system-ui,sans-serif;fill:#fff}
+
+/* wires */
+.wire .w-vis{fill:none;stroke-width:5;stroke-linecap:round;pointer-events:none}
+.wire .w-sh{fill:none;stroke:rgba(0,0,0,.22);stroke-width:7;stroke-linecap:round;transform:translate(0,2.5px);pointer-events:none}
+.wire .w-hit{fill:none;stroke:transparent;stroke-width:14;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+.wire .w-halo{fill:none;stroke:#fff;stroke-width:10;stroke-linecap:round;opacity:.95;pointer-events:none}
+.wire.hl .w-vis{stroke-width:6.5;filter:drop-shadow(0 0 3px rgba(255,255,255,.95))}
+.wire.cf .w-vis{stroke-dasharray:3 7}
+.plug{stroke:rgba(0,0,0,.5);stroke-width:1.2;pointer-events:none}
+.wiring .w-hit{pointer-events:none}
+.tempwire{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:9 6;opacity:.85}
+.wdel circle{fill:#e5484d;stroke:#fff;stroke-width:2}
+.wdel path{stroke:#fff;stroke-width:2.2;stroke-linecap:round;fill:none}
+
+/* ---------- tooltip + menu ---------- */
+#tip{position:fixed;z-index:70;background:#1f2b32;color:#eceff1;padding:8px 11px;border-radius:8px;font-size:12px;line-height:1.45;max-width:260px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#tip b{font-size:13px}
+#tip .mut,.mut{color:#90a4ae;font-size:11px}
+.ol{text-decoration:overline}
+.lv{font-weight:700}.lv.h{color:#ff8a80}.lv.l{color:#82b1ff}.lv.x{color:#f48fb1}.lv.f{color:#ffcc80}
+#menu{position:fixed;z-index:75;background:#fff;border:1px solid #aebbc2;border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:6px;width:310px;max-height:84vh;overflow:auto}
+#menu .mh{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#607d8b;padding:6px 8px}
+#menu button{display:flex;width:100%;gap:10px;align-items:baseline;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:7px;cursor:pointer}
+#menu button:hover{background:#e3f2fd}
+#menu button.cur{background:#e0f2f1;box-shadow:inset 3px 0 0 #0b6b70}
+#menu button b{min-width:50px;font-family:ui-monospace,Menlo,Consolas,monospace}
+#menu button span{font-size:12px;color:#546e7a}
+#menu button.rm{margin-top:4px;border-top:1px solid #eceff1;color:#b71c1c;font-weight:600}
+
+/* ---------- modals ---------- */
+.modal{position:fixed;inset:0;background:rgba(20,30,36,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:14px}
+.card{background:#fff;border-radius:14px;width:min(720px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+.card.wide{width:min(1020px,96vw)}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #e3e8eb;font-size:16px}
+.card-h .x{border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:#607d8b;padding:0 4px}
+.card-b{padding:14px 18px 18px;overflow:auto}
+.muted{color:#607d8b;font-size:13px;margin:6px 0}
+.muted.bad{color:#b71c1c;font-weight:600}
+textarea#json{width:100%;height:190px;font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid #b0bec5;border-radius:8px;padding:8px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.card button,.card .btnlike{border:1px solid #aebbc2;background:#f6f8f9;border-radius:7px;padding:7px 13px;cursor:pointer;font-weight:600;font-size:13px}
+.card button:hover{background:#e6eef2}
+.card button.primary{background:#0b6b70;border-color:#084c50;color:#fff}
+.card button.primary:hover{background:#0d7f85}
+#sheet-nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px;border-bottom:1px solid #e3e8eb;background:#f6f8f9}
+#sheet-nav a{padding:4px 10px;border-radius:999px;background:#fff;border:1px solid #b0bec5;color:#0b6b70;font:700 12px ui-monospace,Menlo,Consolas,monospace;text-decoration:none}
+#sheet-nav a:hover{background:#e0f2f1}
+#sheet-body{padding:10px 18px 24px;overflow:auto}
+.card-sec.general{background:#f1f7f8;border:1px solid #cfe3e6;border-radius:10px;padding:10px 14px;margin:6px 0 10px;font-size:13px}
+.card-sec ul,.ic-txt ul{margin:6px 0 0 18px;padding:0}
+.ic{border-top:1px solid #e3e8eb;padding:14px 0}
+.ic h3{margin:0 0 10px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;font-size:18px}
+.ic h3 small{font-size:12px;color:#78909c}
+.ic h3 em{font-style:normal;font-size:13px;color:#546e7a;font-weight:500}
+.ic-grid{display:grid;grid-template-columns:230px 1fr;gap:20px}
+@media(max-width:760px){.ic-grid{grid-template-columns:1fr}}
+.dip{display:flex;align-items:stretch;justify-content:center}
+.pc{display:flex;flex-direction:column;gap:3px}
+.pr{display:flex;gap:6px;align-items:center;height:24px;font:12px ui-monospace,Menlo,Consolas,monospace;min-width:70px}
+.pr i{font-style:normal;width:22px;text-align:center;background:#eceff1;border-radius:4px;color:#455a64;font-weight:700}
+.pc.r .pr{flex-direction:row-reverse}
+.pr.vcc b{color:#c62828}.pr.gnd b{color:#546e7a}.pr.out b{color:#1b8a4a}.pr.nc b{color:#aaa}
+.dbody{width:42px;background:#1f2933;border-radius:5px;margin:0 6px;display:flex;align-items:center;justify-content:center}
+.dbody span{writing-mode:vertical-rl;transform:rotate(180deg);color:#e6edf1;font:800 15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
+.ic-txt p{margin:0 0 8px}
+.ic-txt pre{background:#f3f6f8;border:1px solid #dde4e8;border-radius:8px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;margin:0 0 8px}
+.ic-txt li{margin:3px 0;font-size:13px}
+
+</style>
+</head>
+<body>
+<header id="bar">
+  <span class="brand">⚡ IC Trainer</span>
+  <button id="b-clear" title="Remove every wire">Clear Wires</button>
+  <label class="chk" title="ICs run without wiring their VCC/GND pins (handy for beginners)"><input type="checkbox" id="c-auto" checked> Auto-Power ICs</label>
+  <label class="chk" title="Real TTL inputs that are left unconnected behave as logic 1"><input type="checkbox" id="c-float" checked> Floating = HIGH</label>
+  <label class="chk" title="Coloured ring on each jack: red = HIGH, blue = LOW, dashed amber = floating input"><input type="checkbox" id="c-states" checked> Pin levels</label>
+  <button id="b-save">Save / Load</button>
+  <button id="b-sheet">Pinout Cheat Sheet</button>
+  <span class="sp"></span>
+  <span class="sw-label">Wire colour</span><span id="swatches"></span>
+</header>
+<div id="status" class="hint"></div>
+<main id="stage">
+  <svg id="board" viewBox="0 0 1360 940" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Digital IC trainer board"></svg>
+</main>
+<div id="tip" hidden></div>
+<div id="menu" hidden></div>
+
+<div class="modal" id="m-save" hidden>
+  <div class="card">
+    <div class="card-h"><b>Save / Load circuit</b><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="card-b">
+      <p class="muted">This text describes your sockets, ICs, wires and switches. Copy it (or the link) to share the circuit; paste a circuit here and press <b>Load</b>.</p>
+      <textarea id="json" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="b-copy">Copy JSON</button>
+        <button id="b-link">Copy share link</button>
+        <button id="b-dl">Download .json</button>
+        <label class="btnlike">Open file…<input type="file" id="b-file" accept=".json,application/json" hidden></label>
+        <span class="sp"></span>
+        <button class="primary" id="b-load">Load from text</button>
+      </div>
+      <div id="save-msg" class="muted"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="m-sheet" hidden>
+  <div class="card wide">
+    <div class="card-h"><b>Pinout cheat sheet</b><button class="x" data-close aria-label="Close">×</button></div>
+    <div id="sheet-nav"></div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+
+<script>
+/* ===== ics.js ===== */
+'use strict';
+/* ==========================================================================
+   ics.js — Allowed IC library (exactly 11 ICs): standard DIP pinouts + logic
+   g(pin) -> 0/1 input level (floating pins are resolved by the engine)
+   comb(g)        -> { outPin: 0/1 }          combinational ICs
+   init()/step(st,g) -> { st, out }           sequential ICs (edge detection via st.prev)
+   Names: a leading "~" in a name means "overline" (active-LOW / complement).
+   ========================================================================== */
+const ICS = {};
+const ICS_ORDER = [];
+
+function defIC(d) {
+  const n = d.names.length;
+  d.pins = n;
+  d.dir = {};
+  for (let p = 1; p <= n; p++) {
+    const nm = d.names[p - 1];
+    d.dir[p] = p === d.vcc ? 'vcc' : p === d.gnd ? 'gnd' : nm === 'NC' ? 'nc'
+      : d.outputs.includes(p) ? 'out' : 'in';
+  }
+  ICS[d.id] = d;
+  ICS_ORDER.push(d.id);
+  return d;
+}
+const plainName = (s) => s.replace(/~/g, '');
+
+/* ---------- gate helpers ---------- */
+const NAND = (a) => (a.every(Boolean) ? 0 : 1);
+const AND = (a) => (a.every(Boolean) ? 1 : 0);
+const NOT = (a) => (a[0] ? 0 : 1);
+// groups: [[in..., out], ...]
+const gateComb = (groups, fn) => (g) => {
+  const o = {};
+  for (const gr of groups) o[gr[gr.length - 1]] = fn(gr.slice(0, -1).map(g));
+  return o;
+};
+
+/* ---------------------------------------------------------------- 7400 */
+defIC({
+  id: '7400', title: 'Quad 2-input NAND gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'],
+  outputs: [3, 6, 8, 11],
+  comb: gateComb([[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], NAND),
+  info: {
+    desc: 'Four independent 2-input NAND gates.  Y = (A·B)\'',
+    table: ['A B | Y', '0 0 | 1', '0 1 | 1', '1 0 | 1', '1 1 | 0'],
+    lab: [
+      'Half adder with NANDs: N1=(A·B)\', S=((A·N1)\'·(B·N1)\')\' (XOR), C=(N1·N1)\' (tie both inputs of one gate to use it as NOT). 5 gates = two 7400s.',
+      'Unused inputs: tie HIGH (or to a used signal).',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7410 */
+defIC({
+  id: '7410', title: 'Triple 3-input NAND gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', '2A', '2B', '2C', '2Y', 'GND', '3Y', '3A', '3B', '3C', '1Y', '1C', 'VCC'],
+  outputs: [6, 8, 12],
+  comb: gateComb([[1, 2, 13, 12], [3, 4, 5, 6], [9, 10, 11, 8]], NAND),
+  info: {
+    desc: 'Three independent 3-input NAND gates.  Y = (A·B·C)\'',
+    table: ['A B C | Y', 'any 0 | 1', '1 1 1 | 0'],
+    lab: [
+      'Sum-of-products as NAND-NAND: F = Σ minterms = NAND of the NANDed product terms.',
+      'Also handy to combine up to three active-LOW 74138 outputs: NAND(Y1,Y2,Y4) = m1+m2+m4.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7404 */
+defIC({
+  id: '7404', title: 'Hex inverter (NOT gate)', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1Y', '2A', '2Y', '3A', '3Y', 'GND', '4Y', '4A', '5Y', '5A', '6Y', '6A', 'VCC'],
+  outputs: [2, 4, 6, 8, 10, 12],
+  comb: gateComb([[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], NOT),
+  info: {
+    desc: 'Six independent inverters.  Y = A\'',
+    table: ['A | Y', '0 | 1', '1 | 0'],
+    lab: ['Use for complemented inputs (Cin\', Bin\', X\') on multiplexer data inputs, or QD→NOT→SER for a Johnson counter.'],
+  },
+});
+
+/* ---------------------------------------------------------------- 7408 */
+defIC({
+  id: '7408', title: 'Quad 2-input AND gate', kind: 'comb', vcc: 14, gnd: 7,
+  names: ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'],
+  outputs: [3, 6, 8, 11],
+  comb: gateComb([[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], AND),
+  info: {
+    desc: 'Four independent 2-input AND gates.  Y = A·B',
+    table: ['A B | Y', '0 0 | 0', '0 1 | 0', '1 0 | 0', '1 1 | 1'],
+    lab: [
+      'MOD-N with 7490: its reset inputs R0(1),R0(2) are active-HIGH. AND the Q outputs that are 1 at count N (use two ANDs for 3 outputs) and feed R0.',
+      'MOD-N with 7476: CLR is active-LOW, so use a NAND (7400/7410) of the Q\'s that are 1 at count N, or AND followed by a NOT.',
+    ],
+  },
+});
+
+/* --------------------------------------------------------------- 74151 */
+defIC({
+  id: '74151', title: '8-to-1 line multiplexer', kind: 'comb', vcc: 16, gnd: 8,
+  names: ['D3', 'D2', 'D1', 'D0', 'Y', 'W', '~G', 'GND', 'C', 'B', 'A', 'D7', 'D6', 'D5', 'D4', 'VCC'],
+  outputs: [5, 6],
+  tips: {
+    7: 'Strobe/enable, active LOW. Tie to GND to enable. HIGH forces Y=0, W=1',
+    9: 'Select input C (MSB)', 10: 'Select input B', 11: 'Select input A (LSB)',
+    5: 'Multiplexer output Y = D[CBA]', 6: 'Complementary output W = Y\'',
+  },
+  comb(g) {
+    const D = [g(4), g(3), g(2), g(1), g(15), g(14), g(13), g(12)];
+    const sel = (g(9) << 2) | (g(10) << 1) | g(11);
+    const y = g(7) ? 0 : D[sel];
+    return { 5: y, 6: y ? 0 : 1 };
+  },
+  info: {
+    desc: 'Y = D[sel] where sel = CBA (C is the MSB). ~G (strobe) must be LOW. W = Y\'.  ~G=1 → Y=0, W=1.',
+    table: ['~G C B A | Y', ' 1 X X X | 0', ' 0 0 0 0 | D0', ' 0 0 0 1 | D1', ' 0 0 1 0 | D2', ' 0 0 1 1 | D3',
+      ' 0 1 0 0 | D4', ' 0 1 0 1 | D5', ' 0 1 1 0 | D6', ' 0 1 1 1 | D7'],
+    lab: [
+      '3-variable function: variables → C,B,A; wire each Dn to HIGH or LOW from the truth-table column.',
+      '4-variable function: first 3 variables → C,B,A; the 4th variable X drives Dn as 0, 1, X or X\' (7404). Tie ~G to GND.',
+    ],
+  },
+});
+
+/* --------------------------------------------------------------- 74153 */
+defIC({
+  id: '74153', title: 'Dual 4-to-1 line multiplexer', kind: 'comb', vcc: 16, gnd: 8,
+  names: ['1~G', 'B', '1C3', '1C2', '1C1', '1C0', '1Y', 'GND', '2Y', '2C0', '2C1', '2C2', '2C3', 'A', '2~G', 'VCC'],
+  outputs: [7, 9],
+  tips: {
+    1: 'Mux 1 strobe, active LOW (tie to GND to enable)', 15: 'Mux 2 strobe, active LOW (tie to GND to enable)',
+    2: 'Select B (MSB) — shared by both multiplexers', 14: 'Select A (LSB) — shared by both multiplexers',
+  },
+  comb(g) {
+    const sel = (g(2) << 1) | g(14);
+    const y1 = g(1) ? 0 : [g(6), g(5), g(4), g(3)][sel];
+    const y2 = g(15) ? 0 : [g(10), g(11), g(12), g(13)][sel];
+    return { 7: y1, 9: y2 };
+  },
+  info: {
+    desc: 'Two 4:1 multiplexers sharing select inputs B (MSB) and A (LSB).  nY = nC[BA] when ~nG is LOW, otherwise 0.',
+    table: ['~G B A | Y', ' 1 X X | 0', ' 0 0 0 | C0', ' 0 0 1 | C1', ' 0 1 0 | C2', ' 0 1 1 | C3'],
+    lab: [
+      'Full adder (B=X, A=Y are the two bits, Cin on data inputs, Cin\' from a 7404):',
+      '  Sum  (mux 1): C0=Cin  C1=Cin\'  C2=Cin\'  C3=Cin        Carry (mux 2): C0=0  C1=Cin  C2=Cin  C3=1',
+      'Full subtractor (X−Y−Bin): Diff = same as Sum.     Borrow: C0=Bin  C1=1  C2=0  C3=Bin',
+    ],
+  },
+});
+
+/* --------------------------------------------------------------- 74138 */
+defIC({
+  id: '74138', title: '3-to-8 line decoder / demultiplexer', kind: 'comb', vcc: 16, gnd: 8,
+  names: ['A', 'B', 'C', '~G2A', '~G2B', 'G1', '~Y7', 'GND', '~Y6', '~Y5', '~Y4', '~Y3', '~Y2', '~Y1', '~Y0', 'VCC'],
+  outputs: [7, 9, 10, 11, 12, 13, 14, 15],
+  tips: {
+    1: 'Address input A (LSB)', 2: 'Address input B', 3: 'Address input C (MSB)',
+    4: 'Enable, active LOW', 5: 'Enable, active LOW', 6: 'Enable, active HIGH',
+  },
+  comb(g) {
+    const sel = (g(3) << 2) | (g(2) << 1) | g(1);
+    const en = g(6) && !g(4) && !g(5);
+    const pins = [15, 14, 13, 12, 11, 10, 9, 7]; // Y0..Y7
+    const o = {};
+    pins.forEach((p, i) => { o[p] = en && i === sel ? 0 : 1; });
+    return o;
+  },
+  info: {
+    desc: 'Selected output goes LOW, all others HIGH. Enabled only when G1=1, ~G2A=0, ~G2B=0 (otherwise all outputs HIGH). Yn = (minterm n)\'. Address CBA, C = MSB.',
+    table: ['G1 ~G2A ~G2B C B A | LOW output', ' 1   0    0   0 0 0 | Y0', ' 1   0    0   0 0 1 | Y1', ' 1   0    0   0 1 0 | Y2',
+      ' 1   0    0   0 1 1 | Y3', ' 1   0    0   1 0 0 | Y4', ' 1   0    0   1 0 1 | Y5', ' 1   0    0   1 1 0 | Y6',
+      ' 1   0    0   1 1 1 | Y7', ' otherwise      | none (all HIGH)'],
+    lab: [
+      'Outputs are active-LOW, so F = Σm(...) = NAND of those Y outputs. For >3 outputs: AND pairs with 7408, then NAND the results (7400).',
+      'Full adder with C,B,A = X,Y,Cin:  Sum = Σm(1,2,4,7),  Carry = Σm(3,5,6,7).',
+      'Full subtractor with C,B,A = X,Y,Bin:  Diff = Σm(1,2,4,7),  Borrow = Σm(1,2,3,7).',
+      'Enable: G1 → +5V, ~G2A and ~G2B → GND.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7476 */
+const FF76 = [
+  { clk: 1, pre: 2, clr: 3, j: 4, k: 16, q: 15, qn: 14 },
+  { clk: 6, pre: 7, clr: 8, j: 9, k: 12, q: 11, qn: 10 },
+];
+defIC({
+  id: '7476', alias: '74LS76', title: 'Dual J-K flip-flop with preset & clear', kind: 'seq', vcc: 5, gnd: 13,
+  names: ['1CLK', '1~PRE', '1~CLR', '1J', 'VCC', '2CLK', '2~PRE', '2~CLR', '2J', '2~Q', '2Q', '2K', 'GND', '1~Q', '1Q', '1K'],
+  outputs: [15, 14, 11, 10],
+  tips: {
+    1: 'Clock 1 — flip-flop 1 changes on the HIGH→LOW (falling) edge', 6: 'Clock 2 — flip-flop 2 changes on the HIGH→LOW (falling) edge',
+    2: 'Asynchronous PRESET 1, active LOW: forces Q=1', 7: 'Asynchronous PRESET 2, active LOW: forces Q=1',
+    3: 'Asynchronous CLEAR 1, active LOW: forces Q=0', 8: 'Asynchronous CLEAR 2, active LOW: forces Q=0',
+  },
+  init: () => ({ q: [0, 0], both: [0, 0], prev: {} }),
+  step(st, g) {
+    const ns = { q: st.q.slice(), both: [0, 0], prev: {} };
+    FF76.forEach((f, i) => {
+      const c = g(f.clk), pre = g(f.pre), clr = g(f.clr);
+      const falling = st.prev[f.clk] === 1 && c === 0;
+      ns.prev[f.clk] = c;
+      if (!pre && !clr) { ns.q[i] = 1; ns.both[i] = 1; }       // illegal: both outputs HIGH
+      else if (!pre) ns.q[i] = 1;
+      else if (!clr) ns.q[i] = 0;
+      else if (falling) {
+        const J = g(f.j), K = g(f.k);
+        if (J && K) ns.q[i] ^= 1; else if (J) ns.q[i] = 1; else if (K) ns.q[i] = 0;
+      }
+    });
+    return { st: ns, out: this.outs(ns) };
+  },
+  outs(st) {
+    const out = {};
+    FF76.forEach((f, i) => { out[f.q] = st.q[i]; out[f.qn] = st.both[i] ? 1 : st.q[i] ? 0 : 1; });
+    return out;
+  },
+  info: {
+    desc: 'Two J-K flip-flops, each with its own CLK, PRESET and CLEAR (74LS76 has the same pinout). Changes on the falling edge; PRESET/CLEAR are asynchronous and active-LOW.',
+    table: ['~PRE ~CLR CLK  J K | Q', '  0    1    X   X X | 1', '  1    0    X   X X | 0', '  0    0    X   X X | 1 (Q\' also 1 - avoid)',
+      '  1    1    ↓   0 0 | Q (hold)', '  1    1    ↓   0 1 | 0', '  1    1    ↓   1 0 | 1', '  1    1    ↓   1 1 | Q\' (toggle)'],
+    lab: [
+      'Tie ~PRE and ~CLR HIGH when unused. Toggle flip-flop: J=K=1.',
+      'Async UP counter: CLK(next) ← Q(previous). DOWN counter: CLK(next) ← Q\'(previous). Clock only the first stage.',
+      'Async MOD-N: NAND the Q outputs that are 1 at count N and feed ~CLR of every stage (count N is momentary).',
+      'Sync counter: tie all CLKs. UP: J=K = AND of the lower Q outputs.  DOWN: J=K = AND of the lower Q-bar outputs.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7490 */
+defIC({
+  id: '7490', title: 'Decade (MOD-10) ripple counter', kind: 'seq', vcc: 5, gnd: 10,
+  names: ['CKB', 'R0(1)', 'R0(2)', 'NC', 'VCC', 'R9(1)', 'R9(2)', 'QC', 'QB', 'GND', 'QD', 'QA', 'NC', 'CKA'],
+  outputs: [12, 9, 8, 11],
+  tips: {
+    14: 'Clock A — ÷2 section (QA), counts on falling edge', 1: 'Clock B — ÷5 section (QB,QC,QD), counts on falling edge',
+    2: 'Reset-to-0 input 1 (active HIGH, both R0 must be HIGH)', 3: 'Reset-to-0 input 2 (active HIGH, both R0 must be HIGH)',
+    6: 'Set-to-9 input 1 (active HIGH, both R9 must be HIGH)', 7: 'Set-to-9 input 2 (active HIGH, both R9 must be HIGH)',
+    4: 'No connection', 13: 'No connection',
+  },
+  init: () => ({ qa: 0, b: 0, prev: {} }),
+  step(st, g) {
+    const ns = { qa: st.qa, b: st.b, prev: {} };
+    const ckA = g(14), ckB = g(1);
+    const fallA = st.prev[14] === 1 && ckA === 0, fallB = st.prev[1] === 1 && ckB === 0;
+    ns.prev[14] = ckA; ns.prev[1] = ckB;
+    if (g(6) && g(7)) { ns.qa = 1; ns.b = 4; }               // set to 9 (QD=1,QA=1)
+    else if (g(2) && g(3)) { ns.qa = 0; ns.b = 0; }          // reset to 0
+    else {
+      if (fallA) ns.qa ^= 1;
+      if (fallB) ns.b = (ns.b + 1) % 5;                      // ÷5: QB,QC,QD = 0,1,2,3,4
+    }
+    return { st: ns, out: this.outs(ns) };
+  },
+  outs: (st) => ({ 12: st.qa, 9: st.b & 1, 8: (st.b >> 1) & 1, 11: (st.b >> 2) & 1 }),
+  info: {
+    desc: 'Independent ÷2 (CKA→QA) and ÷5 (CKB→QD QC QB) sections, both falling-edge triggered. Join QA to CKB for a BCD decade counter (QD QC QB QA = 0000…1001).',
+    table: ['R0(1) R0(2) R9(1) R9(2) | Output', '  1     1     0/X   0/X | 0000 (reset)', ' 0/X   0/X    1     1  | 1001 (set to 9)',
+      ' any other           | count', '', 'Count: 0 1 2 3 4 5 6 7 8 9', 'QD:    0 0 0 0 0 0 0 0 1 1', 'QC:    0 0 0 0 1 1 1 1 0 0',
+      'QB:    0 0 1 1 0 0 1 1 0 0', 'QA:    0 1 0 1 0 1 0 1 0 1'],
+    lab: [
+      'Decade counter: QA → CKB, clock → CKA, R0(1),R0(2),R9(1),R9(2) → GND.',
+      'MOD-N (N<10): AND the outputs that are 1 at count N → R0(1) and R0(2). Both reset inputs are ACTIVE-HIGH. R9 pins → GND.',
+      'NOTE: with TTL floating inputs = HIGH, unconnected R0 pins will hold the counter in reset!',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7495 */
+defIC({
+  id: '7495', title: '4-bit shift register (parallel in/out)', kind: 'seq', vcc: 14, gnd: 7,
+  names: ['SER', 'A', 'B', 'C', 'D', 'MODE', 'GND', 'CLK2', 'CLK1', 'QD', 'QC', 'QB', 'QA', 'VCC'],
+  outputs: [13, 12, 11, 10],
+  tips: {
+    1: 'Serial data input (shift right)', 2: 'Parallel data input A', 3: 'Parallel data input B', 4: 'Parallel data input C', 5: 'Parallel data input D',
+    6: 'Mode control: LOW = shift right (CLK1), HIGH = parallel load / shift left (CLK2)',
+    8: 'Clock 2 (left shift / parallel load, used when MODE=HIGH), falling edge', 9: 'Clock 1 (shift right, used when MODE=LOW), falling edge',
+  },
+  init: () => ({ q: [0, 0, 0, 0], prev: {} }),
+  step(st, g) {
+    const ns = { q: st.q.slice(), prev: {} };
+    const c1 = g(9), c2 = g(8), mode = g(6);
+    const f1 = st.prev[9] === 1 && c1 === 0, f2 = st.prev[8] === 1 && c2 === 0;
+    ns.prev[9] = c1; ns.prev[8] = c2;
+    if (f1 && !mode) ns.q = [g(1), st.q[0], st.q[1], st.q[2]];       // shift right: SER→QA→QB→QC→QD
+    else if (f2 && mode) ns.q = [g(2), g(3), g(4), g(5)];            // parallel load (also shift-left when wired)
+    return { st: ns, out: this.outs(ns) };
+  },
+  outs: (st) => ({ 13: st.q[0], 12: st.q[1], 11: st.q[2], 10: st.q[3] }),
+  info: {
+    desc: 'MODE=0: shift right (SER→QA→QB→QC→QD) on falling edge of CLK1.  MODE=1: parallel load A,B,C,D → QA..QD on falling edge of CLK2.',
+    table: ['MODE CLK1 CLK2 | Action', ' 0     ↓    X   | shift right (QA←SER)', ' 1     X    ↓   | parallel load (QA←A … QD←D)', ' otherwise      | hold'],
+    lab: [
+      'Tie CLK1 and CLK2 to the same clock; the MODE input picks the operation.',
+      'Shift LEFT: MODE=1, wire QD→C, QC→B, QB→A, serial data into D, clock CLK2.',
+      'SISO/SIPO: MODE=0, data on SER, read QA..QD.  PIPO: MODE=1, data on A..D, one CLK2 pulse.',
+      'Ring counter: QD→SER, load 1000 first (MODE=1, pulse), then MODE=0 and clock. Johnson: QD→7404→SER.',
+    ],
+  },
+});
+
+/* ---------------------------------------------------------------- 7447 */
+// Lit segments per BCD code (active-LOW outputs). 10–15 are the 7447's special patterns.
+const SEG47 = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'cdefg', 'abc', 'abcdefg', 'abcfg',
+  'deg', 'cdg', 'bfg', 'adfg', 'defg', ''];
+const SEG47_PIN = { a: 13, b: 12, c: 11, d: 10, e: 9, f: 15, g: 14 };
+defIC({
+  id: '7447', title: 'BCD to 7-segment decoder / driver (active-LOW)', kind: 'comb', vcc: 16, gnd: 8,
+  names: ['B', 'C', '~LT', '~BI/RBO', '~RBI', 'D', 'A', 'GND', 'e', 'd', 'c', 'b', 'a', 'g', 'f', 'VCC'],
+  outputs: [9, 10, 11, 12, 13, 14, 15],
+  tips: {
+    7: 'BCD input A (LSB)', 1: 'BCD input B', 2: 'BCD input C', 6: 'BCD input D (MSB)',
+    3: 'Lamp test, active LOW: all segments ON', 4: 'Blanking input, active LOW: all segments OFF (RBO output not modelled)',
+    5: 'Ripple-blanking input, active LOW: blanks a zero',
+    13: 'Segment a output (active LOW)', 12: 'Segment b output (active LOW)', 11: 'Segment c output (active LOW)',
+    10: 'Segment d output (active LOW)', 9: 'Segment e output (active LOW)', 15: 'Segment f output (active LOW)', 14: 'Segment g output (active LOW)',
+  },
+  comb(g) {
+    const code = g(7) | (g(1) << 1) | (g(2) << 2) | (g(6) << 3);
+    let lit;
+    if (!g(4)) lit = '';
+    else if (!g(3)) lit = 'abcdefg';
+    else if (!g(5) && code === 0) lit = '';
+    else lit = SEG47[code];
+    const o = {};
+    for (const s in SEG47_PIN) o[SEG47_PIN[s]] = lit.includes(s) ? 0 : 1;
+    return o;
+  },
+  info: {
+    desc: 'Decodes BCD (D C B A, A = LSB) to seven segments. Outputs a–g are ACTIVE-LOW (a lit segment = LOW), for a common-anode display. Codes 10–15 give special patterns.',
+    table: ['Digit: lit segments', ' 0: abcdef   1: bc      2: abdeg   3: abcdg', ' 4: bcfg     5: acdfg   6: cdefg   7: abc',
+      ' 8: abcdefg  9: abcfg   10: deg   11: cdg', '12: bfg      13: adfg   14: defg  15: blank', '~LT=0 → all ON   ~BI=0 → all OFF   ~RBI=0 & code 0 → blank'],
+    lab: [
+      'Connect outputs a..g to the display module\'s a..g segment inputs (they are active-LOW, like the display).',
+      'Tie ~LT, ~BI and ~RBI HIGH (+5V) for normal operation (floating = HIGH in TTL, but wire them anyway).',
+    ],
+  },
+});
+
+/* ===== board.js ===== */
+/* ==========================================================================
+   board.js — ML-222T-style board geometry + terminal registry (no DOM)
+   Every jack on the board is a terminal {id, kind, x, y, label, tip}.
+   ========================================================================== */
+const Board = (() => {
+  const W = 1360, H = 940;
+  const terms = [];
+  const byId = {};
+  const add = (t) => { terms.push(t); byId[t.id] = t; return t; };
+  const G = { W, H };
+
+  /* ---- IC pin <-> socket terminal mapping ----
+     16-pin ICs: pin n -> terminal n.
+     14-pin ICs sit at the pin-1 end of the 16-pin ZIF socket: IC pins 1-7 -> terminals 1-7,
+     IC pins 8-14 -> terminals 10-16 (terminals 8 and 9 stay unused). */
+  const icPin = (def, tp) => (def.pins === 16 ? tp : tp <= 7 ? tp : tp >= 10 ? tp - 2 : null);
+  const termPin = (def, ip) => (def.pins === 16 ? ip : ip <= 7 ? ip : ip + 2);
+
+  /* ---- 4 ZIF sockets ---- */
+  G.sockets = [];
+  for (let s = 0; s < 4; s++) {
+    const px = 20 + s * 334, py = 56, pw = 322, ph = 382;
+    const cx = px + pw / 2, y0 = py + 80, pitch = 32;
+    G.sockets.push({ idx: s, px, py, pw, ph, cx, y0, pitch });
+    for (let p = 1; p <= 16; p++) {
+      const left = p <= 8;
+      add({
+        id: `z${s + 1}.p${p}`, kind: 'icpin', slot: s, pin: p,
+        x: left ? cx - 114 : cx + 114, y: left ? y0 + (p - 1) * pitch : y0 + (16 - p) * pitch, label: String(p),
+      });
+    }
+    add({ id: `z${s + 1}.vcc`, kind: 'sock5', slot: s, x: cx - 70, y: py + ph - 32, label: '+5V', tip: `Socket ${s + 1} +5V supply jack` });
+    add({ id: `z${s + 1}.gnd`, kind: 'sockG', slot: s, x: cx + 70, y: py + ph - 32, label: 'GND', tip: `Socket ${s + 1} GND jack` });
+  }
+
+  /* ---- 12 logic inputs (toggle switch -> LED -> banana jack) ---- */
+  G.inputs = { x: 20, y: 448, w: 660, h: 196, cx: (i) => 20 + 44 + 52 * i, labelY: 490, swY: 534, ledY: 578, jackY: 614 };
+  for (let i = 0; i < 12; i++) {
+    add({ id: `in${i + 1}`, kind: 'swout', idx: i, x: G.inputs.cx(i), y: G.inputs.jackY, label: String(i + 1),
+      tip: `Logic input ${i + 1} — output of toggle switch ${i + 1}` });
+  }
+
+  /* ---- 12 logic outputs (banana jack -> LED) ---- */
+  G.outputs = { x: 700, y: 448, w: 640, h: 196, cx: (i) => 700 + 45 + 50 * i, labelY: 490, ledY: 536, jackY: 590 };
+  for (let i = 0; i < 12; i++) {
+    add({ id: `out${i + 1}`, kind: 'ledin', idx: i, x: G.outputs.cx(i), y: G.outputs.jackY, label: String(i + 1),
+      tip: `Logic output ${i + 1} — LED input (lit when HIGH)` });
+  }
+
+  /* ---- dual 7-segment module ---- */
+  const SEGS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dt'];
+  const BCD = ['A', 'B', 'C', 'D'];
+  G.seg = { x: 20, y: 660, w: 570, h: 270, digits: [] };
+  for (let d = 0; d < 2; d++) {
+    const bx = 20 + 14 + d * 278, by = 660;
+    G.seg.digits.push({ bx, by, dispX: bx + 10, dispY: by + 46, dispW: 92, dispH: 132 });
+    SEGS.forEach((s, k) => add({
+      id: `sd${d + 1}.${s}`, kind: 'sdseg', digit: d, seg: s, x: bx + 22 + k * 32, y: by + 218, label: s,
+      tip: s === 'dt' ? `Display ${d + 1} decimal point (active LOW)` : `Display ${d + 1} segment ${s} (active LOW)`,
+    }));
+    BCD.forEach((b, k) => add({
+      id: `sd${d + 1}.${b}`, kind: 'sdbcd', digit: d, bit: k, x: bx + 158, y: by + 66 + k * 32, label: b,
+      tip: `Display ${d + 1} BCD input ${b}` + (k === 0 ? ' (LSB)' : k === 3 ? ' (MSB)' : ''),
+    }));
+  }
+
+  /* ---- TTL clock + mono pulse ---- */
+  G.clock = { x: 610, y: 660, w: 440, h: 270, divX: 800 };
+  add({ id: 'clk.out', kind: 'clk', x: 670, y: 866, label: 'CLK', tip: 'TTL clock output (1 / 10 / 100 Hz selectable)' });
+  G.mono = [];
+  [0, 1].forEach((n) => {
+    const cx = 872 + n * 120;
+    G.mono.push({ n, cx, btnY: 748, r: 24 });
+    add({ id: `s${n + 1}.hi`, kind: 'monoHi', n, x: cx - 26, y: 842, label: 'Hi', tip: `Mono pulse S${n + 1} — Hi: idle LOW, HIGH while the button is pressed` });
+    add({ id: `s${n + 1}.lo`, kind: 'monoLo', n, x: cx + 26, y: 842, label: 'Lo', tip: `Mono pulse S${n + 1} — Lo: idle HIGH, LOW while the button is pressed` });
+  });
+
+  /* ---- fixed DC supply + power switch ---- */
+  G.psu = { x: 1070, y: 660, w: 270, h: 270, jack5: { x: 1140, y: 734 }, jackG: { x: 1270, y: 734 }, sw: { x: 1205, y: 846 } };
+  add({ id: 'psu.5v', kind: 'psu5', x: G.psu.jack5.x, y: G.psu.jack5.y, r: 11, label: '+5V', tip: 'Fixed +5V supply' });
+  add({ id: 'psu.gnd', kind: 'psuG', x: G.psu.jackG.x, y: G.psu.jackG.y, r: 11, label: 'GND', tip: 'Ground (0V)' });
+
+  return { W, H, G, terms, byId, icPin, termPin, SEGS, BCD };
+})();
+
+/* ===== engine.js ===== */
+/* ==========================================================================
+   engine.js — pin-level TTL simulation (no DOM)
+   Nets = union-find over wired terminals. Each settle():
+     1. combinational ICs are evaluated Gauss-Seidel until stable (SR latches settle),
+     2. sequential ICs (7476/7490/7495) step simultaneously from one snapshot, so
+        synchronous counters see pre-edge values and ripple counters ripple,
+     3. repeat until nothing changes (guarded by iteration limits).
+   ========================================================================== */
+class Sim {
+  constructor() {
+    this.terms = Board.terms;
+    this.idx = {};
+    this.terms.forEach((t, i) => { this.idx[t.id] = i; });
+    // z[slot][terminalPin] -> terminal index
+    this.z = [0, 1, 2, 3].map((s) => { const a = {}; for (let p = 1; p <= 16; p++) a[p] = this.idx[`z${s + 1}.p${p}`]; return a; });
+    this.driverIdx = this.terms.map((t, i) => (['psu5', 'psuG', 'sock5', 'sockG', 'swout', 'clk', 'monoHi', 'monoLo', 'icpin'].includes(t.kind) ? i : -1)).filter((i) => i >= 0);
+
+    this.power = true;       // board power switch
+    this.auto = true;        // Auto-Power ICs (skip VCC/GND wiring)
+    this.floatHigh = true;   // floating TTL input reads HIGH
+    this.slots = [null, null, null, null];
+    this.wires = [];
+    this._wid = 1;
+    this.sw = new Array(12).fill(0);
+    this.clk = { run: true, freq: 1, level: 0 };
+    this.mono = [0, 0];
+    this.warn = { short: false, osc: false, conflict: false };
+    this.vals = new Array(this.terms.length).fill(null);
+    this._nv = new Array(this.terms.length).fill(null);
+    this.conf = new Array(this.terms.length).fill(false);
+    this.rebuild();
+    this.settle();
+  }
+
+  /* ---------------- topology ---------------- */
+  rebuild() {
+    const n = this.terms.length;
+    const par = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    this.wired = new Array(n).fill(false);
+    for (const w of this.wires) {
+      const a = this.idx[w.a], b = this.idx[w.b];
+      par[find(a)] = find(b);
+      this.wired[a] = this.wired[b] = true;
+    }
+    this.netOf = par.map((_, i) => find(i));
+    this.has5 = new Array(n).fill(false);
+    this.hasG = new Array(n).fill(false);
+    this.terms.forEach((t, i) => {
+      if (t.kind === 'psu5' || t.kind === 'sock5') this.has5[this.netOf[i]] = true;
+      if (t.kind === 'psuG' || t.kind === 'sockG') this.hasG[this.netOf[i]] = true;
+    });
+    this.warn.short = this.has5.some((v, r) => v && this.hasG[r]);
+    this.refreshPower();
+  }
+
+  refreshPower() {
+    this.slots.forEach((inst, s) => {
+      if (!inst) return;
+      const def = inst.def;
+      const was = inst.powered;
+      let ok = this.power && !this.warn.short;
+      if (ok && !this.auto) {
+        const v = this.netOf[this.z[s][Board.termPin(def, def.vcc)]];
+        const g = this.netOf[this.z[s][Board.termPin(def, def.gnd)]];
+        ok = this.has5[v] && this.hasG[g];
+      }
+      inst.powered = ok;
+      if (!ok && was !== false) this.resetInst(inst);
+    });
+  }
+
+  makeInst(type, slot) {
+    const def = ICS[type];
+    const inst = { type, def, slot, powered: false, st: null, out: {} };
+    this.resetInst(inst);
+    return inst;
+  }
+  // power-up state: sequential ICs present their (cleared) state on the outputs immediately
+  resetInst(inst) {
+    inst.st = inst.def.init ? inst.def.init() : null;
+    inst.out = inst.def.outs ? inst.def.outs(inst.st) : {};
+  }
+  // forget previous clock levels so re-wiring never creates a phantom edge
+  resync() { for (const i of this.slots) if (i && i.st && i.st.prev) i.st.prev = {}; }
+
+  /* ---------------- evaluation ---------------- */
+  drive(i) {
+    if (!this.power) return null;
+    const t = this.terms[i];
+    switch (t.kind) {
+      case 'psu5': case 'sock5': return 1;
+      case 'psuG': case 'sockG': return 0;
+      case 'swout': return this.sw[t.idx];
+      case 'clk': return this.clk.level;
+      case 'monoHi': return this.mono[t.n];
+      case 'monoLo': return this.mono[t.n] ? 0 : 1;
+      case 'icpin': {
+        const inst = this.slots[t.slot];
+        if (!inst || !inst.powered) return null;
+        const ip = Board.icPin(inst.def, t.pin);
+        if (ip && inst.def.dir[ip] === 'out') { const v = inst.out[ip]; return v === undefined ? null : v; }
+        return null;
+      }
+    }
+    return null;
+  }
+
+  computeNets() {
+    const nv = this._nv, cf = this.conf, n = this.terms.length;
+    nv.fill(null); cf.fill(false);
+    for (const i of this.driverIdx) {
+      const v = this.drive(i);
+      if (v === null) continue;
+      const r = this.netOf[i];
+      if (nv[r] === null) nv[r] = v;
+      else if (nv[r] !== v) { cf[r] = true; nv[r] = 0; }   // contention: LOW wins
+    }
+    for (let i = 0; i < n; i++) this.vals[i] = nv[this.netOf[i]];
+  }
+
+  reader(inst) {
+    const zz = this.z[inst.slot], def = inst.def, vals = this.vals, fh = this.floatHigh ? 1 : 0;
+    return (pin) => { const v = vals[zz[Board.termPin(def, pin)]]; return v === null ? fh : v; };
+  }
+
+  static sameOut(a, b) {
+    for (const k in a) if (a[k] !== b[k]) return false;
+    return true;
+  }
+
+  settle() {
+    this.warn.osc = false;
+    if (!this.power) { this.computeNets(); this.warn.conflict = false; return; }
+    for (let outer = 0; outer < 200; outer++) {
+      let k = 0;
+      for (; k < 80; k++) {                       // 1) combinational, Gauss-Seidel
+        let ch = false;
+        this.computeNets();
+        for (const inst of this.slots) {
+          if (!inst || !inst.powered || inst.def.kind !== 'comb') continue;
+          const o = inst.def.comb(this.reader(inst));
+          if (!Sim.sameOut(o, inst.out)) { inst.out = o; ch = true; this.computeNets(); }
+        }
+        if (!ch) break;
+      }
+      if (k === 80) this.warn.osc = true;
+      // 2) sequential ICs step simultaneously from one snapshot. Repeat with the gates
+      //    frozen: edges that travel on plain wires (ripple clocks, direct resets) arrive
+      //    before any gate delay, exactly like real hardware (this is what lets an async
+      //    MOD-N reset pulse clear every stage without causing a phantom count).
+      let anyChange = false;
+      for (let sp = 0; sp < 60; sp++) {
+        this.computeNets();
+        const upd = [];
+        for (const inst of this.slots) {
+          if (inst && inst.powered && inst.def.kind === 'seq') upd.push([inst, inst.def.step(inst.st, this.reader(inst))]);
+        }
+        let changed = false;
+        for (const [inst, r] of upd) {
+          if (!Sim.sameOut(r.out, inst.out)) changed = true;
+          inst.st = r.st; inst.out = r.out;
+        }
+        if (!changed) break;
+        anyChange = true;
+        if (sp === 59) this.warn.osc = true;
+      }
+      if (!anyChange) break;
+      if (outer === 199) this.warn.osc = true;
+    }
+    this.computeNets();
+    this.warn.conflict = this.conf.some(Boolean);
+  }
+
+  /* ---------------- queries ---------------- */
+  val(id) { return this.vals[this.idx[id]]; }
+  isWired(id) { return this.wired[this.idx[id]]; }
+  netRoot(id) { return this.netOf[this.idx[id]]; }
+  isConflict(id) { return this.conf[this.netOf[this.idx[id]]]; }
+  // floating input pin on a powered IC?
+  isFloatingInput(slot, tp) {
+    const inst = this.slots[slot];
+    if (!inst || !inst.powered) return false;
+    const ip = Board.icPin(inst.def, tp);
+    return !!ip && inst.def.dir[ip] === 'in' && this.vals[this.z[slot][tp]] === null;
+  }
+
+  /* ---------------- mutations ---------------- */
+  setIC(slot, type) {
+    this.slots[slot] = type ? this.makeInst(type, slot) : null;
+    this.rebuild(); this.resync(); this.settle();
+  }
+  addWire(a, b, color) {
+    if (a === b || !(a in this.idx) || !(b in this.idx)) return null;
+    if (this.wires.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a))) return null;
+    const w = { id: this._wid++, a, b, color: color || '#22a35a' };
+    this.wires.push(w);
+    this.rebuild(); this.resync(); this.settle();
+    return w;
+  }
+  removeWire(id) {
+    this.wires = this.wires.filter((w) => w.id !== id);
+    this.rebuild(); this.resync(); this.settle();
+  }
+  clearWires() { this.wires = []; this.rebuild(); this.resync(); this.settle(); }
+  setSwitch(i, v) { this.sw[i] = v ? 1 : 0; this.settle(); }
+  setClock(level) { this.clk.level = level ? 1 : 0; this.settle(); }
+  setMono(n, pressed) { this.mono[n] = pressed ? 1 : 0; this.settle(); }
+  setPower(on) {
+    this.power = !!on;
+    if (!on) { this.clk.level = 0; this.mono = [0, 0]; }
+    this.refreshPower(); this.resync(); this.settle();
+  }
+  setAuto(b) { this.auto = !!b; this.refreshPower(); this.resync(); this.settle(); }
+  setFloatHigh(b) { this.floatHigh = !!b; this.resync(); this.settle(); }
+
+  /* ---------------- save / load ---------------- */
+  toJSON() {
+    return {
+      v: 1, ics: this.slots.map((s) => (s ? s.type : null)),
+      wires: this.wires.map((w) => [w.a, w.b, w.color]),
+      sw: this.sw.slice(), clk: { run: this.clk.run, freq: this.clk.freq },
+      auto: this.auto, floatHigh: this.floatHigh,
+    };
+  }
+  fromJSON(o) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.ics) || !Array.isArray(o.wires)) throw new Error('Not a circuit file');
+    this.wires = []; this.slots = [null, null, null, null];
+    o.ics.slice(0, 4).forEach((t, s) => { if (t && ICS[t]) this.slots[s] = this.makeInst(t, s); });
+    for (const w of o.wires) {
+      if (!Array.isArray(w) || !(w[0] in this.idx) || !(w[1] in this.idx) || w[0] === w[1]) continue;
+      if (this.wires.some((x) => (x.a === w[0] && x.b === w[1]) || (x.a === w[1] && x.b === w[0]))) continue;
+      const col = typeof w[2] === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(w[2]) ? w[2] : '#22a35a';
+      this.wires.push({ id: this._wid++, a: w[0], b: w[1], color: col });
+    }
+    if (Array.isArray(o.sw)) this.sw = this.sw.map((_, i) => (o.sw[i] ? 1 : 0));
+    if (o.clk) { this.clk.run = o.clk.run !== false; this.clk.freq = [1, 10, 100].includes(o.clk.freq) ? o.clk.freq : 1; }
+    if (typeof o.auto === 'boolean') this.auto = o.auto;
+    if (typeof o.floatHigh === 'boolean') this.floatHigh = o.floatHigh;
+    this.clk.level = 0;
+    this.rebuild(); this.resync(); this.settle();
+  }
+}
+
+/* ===== ui-render.js ===== */
+/* ==========================================================================
+   ui-render.js — builds the SVG board: faceplate art, ZIF sockets + chip graphics,
+   jacks, switches, LEDs, 7-segment displays, clock/mono, PSU. No simulation logic.
+   Layer order (bottom → top): static, chips, jacks, wires, top (hit areas + widgets), temp wire.
+   ========================================================================== */
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// "1~Q" -> 1 + overlined Q  (active-LOW / complement notation)
+const nameSVG = (n) => esc(n).replace(/~(\w+)/g, '<tspan text-decoration="overline">$1</tspan>');
+const nameHTML = (n) => esc(n).replace(/~(\w+)/g, '<span class="ol">$1</span>');
+
+const poly = (pts) => pts.map((p) => p.join(',')).join(' ');
+const hseg = (x, y, l, t = 9) => [[x, y + t / 2], [x + t / 2, y], [x + l - t / 2, y], [x + l, y + t / 2], [x + l - t / 2, y + t], [x + t / 2, y + t]];
+const vseg = (x, y, l, t = 9) => [[x + t / 2, y], [x + t, y + t / 2], [x + t, y + l - t / 2], [x + t / 2, y + l], [x, y + l - t / 2], [x, y + t / 2]];
+const SEGGEO = { a: hseg(6, 0, 40), b: vseg(43, 5, 40), c: vseg(43, 51, 40), d: hseg(6, 87, 40), e: vseg(0, 51, 40), f: vseg(0, 5, 40), g: hseg(6, 43.5, 40) };
+
+const R = {};
+
+const panel = (x, y, w, h, title, sub) =>
+  `<rect class="panel" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>` +
+  `<text class="ptitle" x="${x + 14}" y="${y + 22}">${title}${sub ? `<tspan class="psub"> ${sub}</tspan>` : ''}</text>`;
+const txt = (x, y, s, cls = 'lbl', anchor = 'middle') => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
+
+/* ---------------- defs ---------------- */
+function defsSVG() {
+  return `<defs>
+  <linearGradient id="gFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f7"/><stop offset="1" stop-color="#dde2e6"/></linearGradient>
+  <linearGradient id="gChip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c3841"/><stop offset=".5" stop-color="#1c252c"/><stop offset="1" stop-color="#2c3841"/></linearGradient>
+  <linearGradient id="gPin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f4f6"/><stop offset="1" stop-color="#8fa1ab"/></linearGradient>
+  <linearGradient id="gZif" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b4f53"/><stop offset=".5" stop-color="#127275"/><stop offset="1" stop-color="#0b4f53"/></linearGradient>
+  <radialGradient id="glowR"><stop offset="0" stop-color="#ff3b30" stop-opacity=".85"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glowG"><stop offset="0" stop-color="#2ee66b" stop-opacity=".85"/><stop offset="1" stop-color="#2ee66b" stop-opacity="0"/></radialGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".28"/></filter>
+</defs>`;
+}
+
+/* ---------------- static art ---------------- */
+function staticSVG() {
+  const G = Board.G;
+  let s = `<rect class="face" width="${G.W}" height="${G.H}" rx="14"/>`;
+  s += `<text class="brand" x="24" y="32">ML-222T<tspan class="brand2">-style  Digital IC Trainer</tspan></text>`;
+  s += txt(G.W - 24, 32, 'TTL 74xx simulator · for lab practice · unofficial', 'sub', 'end');
+
+  /* sockets */
+  G.sockets.forEach((k) => {
+    s += panel(k.px, k.py, k.pw, k.ph, `IC SOCKET ${k.idx + 1}`);
+    for (let p = 1; p <= 16; p++) {
+      const t = Board.byId[`z${k.idx + 1}.p${p}`], left = p <= 8;
+      s += `<line class="trace" x1="${left ? t.x + 9 : k.cx + 82}" y1="${t.y}" x2="${left ? k.cx - 82 : t.x - 9}" y2="${t.y}"/>`;
+      s += txt(left ? t.x - 17 : t.x + 17, t.y + 4, p, 'pnum', left ? 'end' : 'start');
+    }
+    s += txt(k.cx - 70, k.py + k.ph - 8, '+5V', 'lbl red') + txt(k.cx + 70, k.py + k.ph - 8, 'GND', 'lbl');
+  });
+
+  /* logic inputs */
+  const I = G.inputs;
+  s += panel(I.x, I.y, I.w, I.h, 'LOGIC INPUTS', 'toggle up = 1 (HIGH) · down = 0 (LOW)');
+  for (let i = 0; i < 12; i++) {
+    const cx = I.cx(i);
+    s += txt(cx, I.labelY, i + 1, 'num');
+    s += `<rect class="swhouse" x="${cx - 13}" y="${I.swY - 28}" width="26" height="56" rx="7"/>`;
+    s += `<circle class="bezel" cx="${cx}" cy="${I.ledY}" r="10"/>`;
+  }
+  s += txt(I.cx(0) - 29, I.swY - 18, '1', 'tiny', 'end') + txt(I.cx(0) - 29, I.swY + 24, '0', 'tiny', 'end');
+
+  /* logic outputs */
+  const O = G.outputs;
+  s += panel(O.x, O.y, O.w, O.h, 'LOGIC OUTPUTS', 'LED lit = HIGH');
+  for (let i = 0; i < 12; i++) {
+    const cx = O.cx(i);
+    s += txt(cx, O.labelY, i + 1, 'num');
+    s += `<circle class="bezel" cx="${cx}" cy="${O.ledY}" r="16"/>`;
+  }
+
+  /* 7-segment module */
+  const S = G.seg;
+  s += panel(S.x, S.y, S.w, S.h, 'DUAL 7-SEGMENT DISPLAY', 'segment inputs are active LOW (common anode)');
+  S.digits.forEach((d, n) => {
+    s += `<rect class="disp" x="${d.dispX}" y="${d.dispY}" width="${d.dispW}" height="${d.dispH}" rx="7"/>`;
+    s += txt(d.dispX + d.dispW / 2, d.dispY - 8, `DISPLAY ${n + 1}`, 'tiny');
+    s += txt(d.bx + 158, d.by + 46, 'BCD IN', 'tiny') + txt(d.bx + 158 + 28, d.by + 70, 'A = LSB', 'tiny', 'start');
+    s += txt(d.bx + 130, d.by + 200, 'SEGMENT INPUTS', 'tiny', 'start');
+    Board.BCD.forEach((b, k) => { const t = Board.byId[`sd${n + 1}.${b}`]; s += txt(t.x - 16, t.y + 4, b, 'pnum', 'end'); });
+    Board.SEGS.forEach((g) => { const t = Board.byId[`sd${n + 1}.${g}`]; s += txt(t.x, t.y + 22, g, 'pnum'); });
+  });
+  s += `<line class="divider" x1="${S.x + 289}" y1="${S.y + 38}" x2="${S.x + 289}" y2="${S.y + S.h - 16}"/>`;
+
+  /* clock + mono */
+  const C = G.clock;
+  s += panel(C.x, C.y, C.w, C.h, 'TTL CLOCK');
+  s += `<line class="divider" x1="${C.divX}" y1="${C.y + 14}" x2="${C.divX}" y2="${C.y + C.h - 14}"/>`;
+  s += txt(C.x + 16, C.y + 140, 'Continuous square wave, 50 % duty.', 'tiny', 'start');
+  s += txt(C.x + 16, C.y + 155, '1 / 10 Hz are easy to follow by eye;', 'tiny', 'start');
+  s += txt(C.x + 16, C.y + 170, '100 Hz LEDs show average brightness.', 'tiny', 'start');
+  s += txt(Board.byId['clk.out'].x, Board.byId['clk.out'].y + 24, 'CLK OUT', 'lbl');
+  s += `<circle class="bezel" cx="${C.x + 140}" cy="${C.y + 99}" r="12"/>`;
+  s += `<text class="ptitle" x="${C.divX + 16}" y="${C.y + 22}">MONO PULSE<tspan class="psub"> debounced</tspan></text>`;
+  G.mono.forEach((m) => {
+    s += txt(m.cx, m.btnY - 36, `S${m.n + 1}`, 'num');
+    s += `<circle class="bezel" cx="${m.cx}" cy="${m.btnY}" r="${m.r + 6}"/>`;
+    s += txt(m.cx - 26, 872, 'Hi', 'pnum') + txt(m.cx + 26, 872, 'Lo', 'pnum');
+  });
+  s += txt((G.mono[0].cx + G.mono[1].cx) / 2, 898, 'Hi = HIGH while pressed  ·  Lo = LOW while pressed', 'tiny');
+  s += txt((G.mono[0].cx + G.mono[1].cx) / 2, 912, 'falling edge: Lo on press, Hi on release', 'tiny');
+
+  /* PSU */
+  const P = G.psu;
+  s += panel(P.x, P.y, P.w, P.h, 'DC POWER SUPPLY', 'fixed');
+  s += txt(P.jack5.x, P.jack5.y + 30, '+5V', 'lbl red') + txt(P.jackG.x, P.jackG.y + 30, 'GND', 'lbl');
+  s += txt(P.sw.x, P.sw.y - 46, 'POWER', 'num');
+  s += `<rect class="swhouse" x="${P.sw.x - 18}" y="${P.sw.y - 32}" width="36" height="64" rx="8"/>`;
+  s += txt(P.sw.x + 34, P.sw.y - 18, 'ON', 'tiny', 'start') + txt(P.sw.x + 34, P.sw.y + 26, 'OFF', 'tiny', 'start');
+  s += `<circle class="bezel" cx="${P.sw.x - 52}" cy="${P.sw.y}" r="13"/>`;
+  return s;
+}
+
+/* ---------------- one socket: ZIF block + chip ---------------- */
+R.slotSVG = (idx, type) => {
+  const k = Board.G.sockets[idx], def = type ? ICS[type] : null;
+  const { cx, y0, pitch } = k, tId = (p) => `z${idx + 1}.p${p}`;
+  let s = `<rect class="zif" x="${cx - 82}" y="${y0 - 28}" width="164" height="${7 * pitch + 56}" rx="9"/>`;
+  for (let p = 1; p <= 16; p++) {
+    const t = Board.byId[tId(p)];
+    s += `<rect class="slotc" x="${p <= 8 ? cx - 78 : cx + 64}" y="${t.y - 4}" width="14" height="8" rx="2"/>`;
+  }
+  s += txt(cx, y0 + 7 * pitch + 18, 'ZIF', 'zift');
+  if (!def) {
+    s += txt(cx, y0 + 100, 'EMPTY', 'emptyt') + txt(cx, y0 + 120, 'click to insert an IC', 'emptys');
+    return s;
+  }
+  const rows = def.pins / 2, top = y0 - 18, bh = (rows - 1) * pitch + 36;
+  for (let ip = 1; ip <= def.pins; ip++) {
+    const tp = Board.termPin(def, ip), t = Board.byId[tId(tp)], left = tp <= 8;
+    s += `<rect class="leg" x="${left ? cx - 70 : cx + 54}" y="${t.y - 3.5}" width="16" height="7" rx="1.5"/>`;
+  }
+  s += `<rect class="chip" x="${cx - 60}" y="${top}" width="120" height="${bh}" rx="5"/>`;
+  s += `<path class="notch" d="M${cx - 10} ${top} a10 10 0 0 0 20 0z"/><circle class="dot" cx="${cx - 47}" cy="${top + 13}" r="3.2"/>`;
+  s += `<text class="chipname" transform="rotate(-90 ${cx} ${top + bh / 2})" x="${cx}" y="${top + bh / 2 + 5}" text-anchor="middle">${def.id}</text>`;
+  for (let ip = 1; ip <= def.pins; ip++) {
+    const tp = Board.termPin(def, ip), t = Board.byId[tId(tp)], left = tp <= 8, nm = def.names[ip - 1], d = def.dir[ip];
+    const cls = d === 'vcc' ? 'pl vcc' : d === 'gnd' ? 'pl gnd' : d === 'out' ? 'pl out' : d === 'nc' ? 'pl nc' : 'pl';
+    s += `<text class="${cls}" x="${left ? cx - 55 : cx + 55}" y="${t.y + 3.2}" text-anchor="${left ? 'start' : 'end'}">${left ? `${ip} ${nameSVG(nm)}` : `${nameSVG(nm)} ${ip}`}</text>`;
+  }
+  s += `<g id="np-${idx}" style="display:none"><rect class="npbg" x="${cx - 46}" y="${y0 + 7 * pitch + 24}" width="92" height="17" rx="8"/>` +
+       `<text class="npt" x="${cx}" y="${y0 + 7 * pitch + 36}" text-anchor="middle">NO POWER</text></g>`;
+  return s;
+};
+
+/* ---------------- jacks (graphics only) ---------------- */
+const jackSVG = (t) => {
+  const r = t.r || 9;
+  const col = t.kind === 'psu5' || t.kind === 'sock5' ? '#d32f2f' : t.kind === 'psuG' || t.kind === 'sockG' ? '#263238' : '#7f93a0';
+  return `<g id="j-${t.id}" transform="translate(${t.x} ${t.y})"><circle class="ring" r="${r + 4.5}"/>` +
+    `<circle r="${r}" fill="${col}" stroke="#2f3d45" stroke-width="1" filter="url(#shadow)"/><circle r="${r - 3}" fill="#e8edf0"/><circle r="${r - 5.5}" fill="#0a0f12"/></g>`;
+};
+
+/* ---------------- interactive widgets (top layer) ---------------- */
+function topSVG() {
+  const G = Board.G;
+  let s = '';
+  for (let i = 0; i < 12; i++) {                                     // toggle switches
+    const cx = G.inputs.cx(i);
+    s += `<g class="btn" data-sw="${i}"><rect x="${cx - 16}" y="${G.inputs.swY - 31}" width="32" height="62" fill="transparent"/>` +
+         `<rect id="lev-${i}" class="lever" x="${cx - 9}" y="${G.inputs.swY}" width="18" height="26" rx="5"/></g>`;
+  }
+  G.sockets.forEach((k) => {                                          // IC picker buttons
+    s += `<g class="btn menu" data-menu="${k.idx}"><rect class="mbtn" x="${k.px + k.pw - 138}" y="${k.py + 8}" width="124" height="25" rx="6"/>` +
+         `<text id="mt-${k.idx}" class="mtxt" x="${k.px + k.pw - 76}" y="${k.py + 25}" text-anchor="middle"></text></g>`;
+  });
+  const C = G.clock;                                                  // clock controls
+  [1, 10, 100].forEach((f, k) => {
+    s += `<g class="btn" data-freq="${f}"><rect id="fb-${f}" class="fbtn" x="${C.x + 16 + k * 56}" y="${C.y + 40}" width="50" height="26" rx="6"/>` +
+         `<text id="ft-${f}" class="ftxt" x="${C.x + 41 + k * 56}" y="${C.y + 57}" text-anchor="middle">${f} Hz</text></g>`;
+  });
+  s += `<g class="btn" data-run="1"><rect id="runbtn" class="fbtn" x="${C.x + 16}" y="${C.y + 86}" width="86" height="26" rx="6"/>` +
+       `<text id="runtxt" class="ftxt" x="${C.x + 59}" y="${C.y + 103}" text-anchor="middle">RUN</text></g>`;
+  G.mono.forEach((m) => {                                             // mono-pulse push buttons
+    s += `<g class="btn" data-mono="${m.n}"><circle id="mb-${m.n}" class="mono" cx="${m.cx}" cy="${m.btnY}" r="${m.r}"/>` +
+         `<text class="monot" x="${m.cx}" y="${m.btnY + 5}" text-anchor="middle">S${m.n + 1}</text></g>`;
+  });
+  const P = G.psu.sw;                                                 // power rocker
+  s += `<g class="btn" data-power="1"><rect x="${P.x - 20}" y="${P.y - 34}" width="40" height="68" fill="transparent"/>` +
+       `<rect id="pwrlev" class="lever" x="${P.x - 12}" y="${P.y - 28}" width="24" height="30" rx="6"/></g>`;
+  return s;
+}
+
+/* ---------------- dynamic LEDs / displays (below the wires) ---------------- */
+function dynSVG() {
+  const G = Board.G;
+  let s = '';
+  for (let i = 0; i < 12; i++) {
+    const a = G.inputs.cx(i), b = G.outputs.cx(i);
+    s += `<circle id="ledin-${i}" class="led g" cx="${a}" cy="${G.inputs.ledY}" r="7"/>`;
+    s += `<circle id="glowout-${i}" cx="${b}" cy="${G.outputs.ledY}" r="26" fill="url(#glowR)" opacity="0"/>`;
+    s += `<circle id="ledout-${i}" class="led r" cx="${b}" cy="${G.outputs.ledY}" r="11"/>`;
+  }
+  G.seg.digits.forEach((d, n) => {
+    const ox = d.dispX + 14, oy = d.dispY + 16;
+    for (const g in SEGGEO) s += `<polygon id="seg-${n}-${g}" class="seg" transform="translate(${ox} ${oy})" points="${poly(SEGGEO[g])}"/>`;
+    s += `<circle id="seg-${n}-dt" class="seg" cx="${ox + 58}" cy="${oy + 92}" r="4.6"/>`;
+  });
+  const C = G.clock;
+  s += `<circle id="clkled" class="led g" cx="${C.x + 140}" cy="${C.y + 99}" r="8"/>`;
+  s += `<circle id="pwrled" class="led g" cx="${G.psu.sw.x - 52}" cy="${G.psu.sw.y}" r="9"/>`;
+  return s;
+}
+
+/* ---------------- assemble ---------------- */
+R.build = (svg) => {
+  const jacks = Board.terms.map(jackSVG).join('');
+  const hits = Board.terms.map((t) => `<circle class="hit" data-t="${t.id}" cx="${t.x}" cy="${t.y}" r="${(t.r || 9) + 4}"/>`).join('');
+  svg.innerHTML = defsSVG() +
+    `<g id="L-static">${staticSVG()}</g>` +
+    `<g id="L-chips">${Board.G.sockets.map((k) => `<g id="slot-${k.idx}" class="slot" data-slot="${k.idx}">${R.slotSVG(k.idx, null)}</g>`).join('')}</g>` +
+    `<g id="L-dyn">${dynSVG()}</g>` +
+    `<g id="L-jacks">${jacks}</g>` +
+    `<g id="L-wires"></g>` +
+    `<g id="L-top">${topSVG()}${hits}</g>` +
+    `<g id="L-temp" style="pointer-events:none"><path id="tempwire" class="tempwire" d="" style="display:none"/></g>`;
+  const $ = (id) => svg.querySelector('#' + CSS.escape(id));
+  const ref = {
+    jack: {}, ring: {}, ledin: [], ledout: [], glowout: [], lever: [], seg: [[], []], slot: [], mt: [], np: [],
+    wires: svg.querySelector('#L-wires'), temp: $('tempwire'),
+  };
+  Board.terms.forEach((t) => { ref.jack[t.id] = $('j-' + t.id); ref.ring[t.id] = ref.jack[t.id].firstChild; });
+  for (let i = 0; i < 12; i++) { ref.ledin[i] = $('ledin-' + i); ref.ledout[i] = $('ledout-' + i); ref.glowout[i] = $('glowout-' + i); ref.lever[i] = $('lev-' + i); }
+  [0, 1].forEach((n) => [...'abcdefg', 'dt'].forEach((g) => { ref.seg[n][g] = $(`seg-${n}-${g}`); }));
+  for (let s = 0; s < 4; s++) { ref.slot[s] = $('slot-' + s); ref.mt[s] = $('mt-' + s); }
+  ref.fb = {}; ref.ft = {}; [1, 10, 100].forEach((f) => { ref.fb[f] = $('fb-' + f); ref.ft[f] = $('ft-' + f); });
+  Object.assign(ref, { runbtn: $('runbtn'), runtxt: $('runtxt'), clkled: $('clkled'), pwrlev: $('pwrlev'), pwrled: $('pwrled'), mb: [$('mb-0'), $('mb-1')] });
+  R.ref = ref;
+  return ref;
+};
+
+// re-draw one socket after an IC change; dims terminals a 14-pin IC does not use
+R.setSlot = (idx, type) => {
+  const ref = R.ref;
+  ref.slot[idx].innerHTML = R.slotSVG(idx, type);
+  ref.np[idx] = ref.slot[idx].querySelector('#np-' + idx);
+  ref.mt[idx].textContent = (type || 'Empty') + '  ▾';
+  const def = type ? ICS[type] : null;
+  for (let p = 1; p <= 16; p++) ref.jack[`z${idx + 1}.p${p}`].style.opacity = def && !Board.icPin(def, p) ? 0.3 : 1;
+};
+
+/* ===== ui-app.js ===== */
+/* ==========================================================================
+   ui-app.js — interaction: click-to-wire, tooltips, IC picker, toolbar, modals,
+   save/load (JSON + URL hash), clock/run loop and per-frame rendering.
+   ========================================================================== */
+(() => {
+  const sim = new Sim();
+  const svg = document.getElementById('board');
+  const ref = R.build(svg);
+  const $ = (id) => document.getElementById(id);
+  const PALETTE = ['#2e9e5b', '#2f6fdb', '#e0b100', '#e07b00', '#8e44ad', '#16a3b8', '#d6336c'];
+  const RED = '#d32f2f', BLACK = '#263238';
+  const ui = { sel: null, wiring: null, hover: null, color: 'auto', colorIdx: 0, pinStates: true, clearArm: 0, mouse: { x: 0, y: 0 } };
+  const pos = (id) => Board.byId[id];
+
+  /* ------------------------------------------------------------ persistence */
+  let saveTimer = 0;
+  const KEY = 'ictrainer.v1';
+  function touch() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(sim.toJSON())); } catch (e) { /* storage unavailable */ } }, 300);
+  }
+  const b64enc = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64dec = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+  function syncAll() {
+    for (let s = 0; s < 4; s++) R.setSlot(s, sim.slots[s] ? sim.slots[s].type : null);
+    ui.sel = null; ui.wiring = null;
+    renderWires();
+    $('c-auto').checked = sim.auto; $('c-float').checked = sim.floatHigh;
+    cache.clear();
+  }
+
+  /* ------------------------------------------------------------ wires */
+  function wireD(a, b) {
+    const dist = Math.hypot(b.x - a.x, b.y - a.y), k = 30 + Math.min(dist * 0.25, 120);
+    return `M${a.x} ${a.y} C${a.x} ${a.y + k} ${b.x} ${b.y + k} ${b.x} ${b.y}`;
+  }
+  const wireMid = (a, b) => { const dist = Math.hypot(b.x - a.x, b.y - a.y), k = 30 + Math.min(dist * 0.25, 120); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 0.75 * k }; };
+
+  function renderWires() {
+    let h = '';
+    for (const w of sim.wires) {
+      const a = pos(w.a), b = pos(w.b), d = wireD(a, b);
+      h += `<g class="wire${ui.sel === w.id ? ' sel' : ''}" data-w="${w.id}"><path class="w-sh" d="${d}"/>` +
+        (ui.sel === w.id ? `<path class="w-halo" d="${d}"/>` : '') + `<path class="w-hit" d="${d}"/><path class="w-vis" d="${d}" stroke="${w.color}"/>` +
+        `<circle class="plug" cx="${a.x}" cy="${a.y}" r="5.5" fill="${w.color}"/><circle class="plug" cx="${b.x}" cy="${b.y}" r="5.5" fill="${w.color}"/></g>`;
+    }
+    ref.wires.innerHTML = h;
+    ref.wireEls = {};
+    ref.wires.querySelectorAll('.wire').forEach((g) => { ref.wireEls[g.dataset.w] = g; });
+    const del = $('wdel');
+    const w = sim.wires.find((x) => x.id === ui.sel);
+    if (w) { const m = wireMid(pos(w.a), pos(w.b)); del.setAttribute('transform', `translate(${m.x} ${m.y})`); del.style.display = ''; } else del.style.display = 'none';
+    applyHighlight();
+  }
+  function applyHighlight() {
+    if (!ref.wireEls) return;
+    const root = ui.hover ? sim.netRoot(ui.hover) : -1;
+    for (const w of sim.wires) {
+      const g = ref.wireEls[w.id];
+      if (g) g.classList.toggle('hl', root >= 0 && sim.netRoot(w.a) === root);
+    }
+  }
+  function autoColor(a, b) {
+    const ra = sim.netRoot(a), rb = sim.netRoot(b);
+    if (sim.has5[ra] || sim.has5[rb]) return RED;
+    if (sim.hasG[ra] || sim.hasG[rb]) return BLACK;
+    return PALETTE[ui.colorIdx++ % PALETTE.length];
+  }
+  function connect(a, b) {
+    const w = sim.addWire(a, b, ui.color === 'auto' ? autoColor(a, b) : ui.color);
+    if (!w) { flash('That connection already exists.'); return; }
+    ui.sel = null; renderWires(); touch();
+  }
+  function selectWire(id) { ui.sel = id; renderWires(); }
+  function deleteSelected() {
+    if (ui.sel == null) return;
+    sim.removeWire(ui.sel); ui.sel = null; renderWires(); touch();
+  }
+  $('L-top').insertAdjacentHTML('beforeend', `<g id="wdel" class="btn wdel" data-wdel="1" style="display:none"><circle r="12"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`);
+
+  /* ------------------------------------------------------------ rubber-band wiring */
+  const toSvg = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
+  function drawTemp() {
+    const t = ref.temp;
+    if (!ui.wiring) { t.style.display = 'none'; return; }
+    const a = pos(ui.wiring.from), b = ui.hover && ui.hover !== ui.wiring.from ? pos(ui.hover) : ui.mouse;
+    t.setAttribute('d', wireD(a, b));
+    t.setAttribute('stroke', ui.color === 'auto' ? '#546e7a' : ui.color);
+    t.style.display = '';
+  }
+  function endWiring() { ui.wiring = null; svg.classList.remove('wiring'); drawTemp(); }
+
+  function jackDown(id, e) {
+    e.preventDefault();
+    closeMenu();
+    if (!ui.wiring) {
+      ui.sel = null; renderWires();
+      ui.wiring = { from: id, dragging: true, moved: false, cx: e.clientX, cy: e.clientY };
+      ui.mouse = toSvg(e); svg.classList.add('wiring'); drawTemp();
+      return;
+    }
+    if (id !== ui.wiring.from) connect(ui.wiring.from, id);
+    endWiring();
+  }
+  document.addEventListener('pointermove', (e) => {
+    if (!ui.wiring) return;
+    ui.mouse = toSvg(e);
+    if (Math.hypot(e.clientX - ui.wiring.cx, e.clientY - ui.wiring.cy) > 6) ui.wiring.moved = true;
+    drawTemp();
+  });
+  document.addEventListener('pointerup', (e) => {
+    const w = ui.wiring;
+    if (!w || !w.dragging) return;
+    w.dragging = false;
+    if (!w.moved) return;                                    // plain click: stay in click-to-wire mode
+    const el = document.elementFromPoint(e.clientX, e.clientY), hit = el && el.closest && el.closest('[data-t]');
+    if (hit && hit.dataset.t !== w.from) connect(w.from, hit.dataset.t);
+    endWiring();
+  });
+
+  /* ------------------------------------------------------------ widgets */
+  function press(btn, e) {
+    const d = btn.dataset;
+    if (d.sw !== undefined) { const i = +d.sw; sim.setSwitch(i, !sim.sw[i]); touch(); }
+    else if (d.menu !== undefined) { e.stopPropagation(); openMenu(+d.menu, e); }
+    else if (d.freq !== undefined) { sim.clk.freq = +d.freq; acc = 0; touch(); }
+    else if (d.run !== undefined) { sim.clk.run = !sim.clk.run; touch(); }
+    else if (d.power !== undefined) { sim.setPower(!sim.power); acc = 0; }
+    else if (d.wdel !== undefined) deleteSelected();
+    else if (d.mono !== undefined) {
+      const n = +d.mono;
+      sim.setMono(n, true);
+      const rel = () => { sim.setMono(n, false); btn.removeEventListener('pointerup', rel); btn.removeEventListener('pointercancel', rel); btn.removeEventListener('lostpointercapture', rel); };
+      btn.addEventListener('pointerup', rel); btn.addEventListener('pointercancel', rel); btn.addEventListener('lostpointercapture', rel);
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+  }
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    const hit = e.target.closest('[data-t]');
+    if (hit) { jackDown(hit.dataset.t, e); return; }
+    const btn = e.target.closest('.btn');
+    if (btn) { e.preventDefault(); press(btn, e); return; }
+    const wg = e.target.closest('.wire');
+    if (wg && !ui.wiring) { e.preventDefault(); selectWire(+wg.dataset.w); return; }
+    const slot = e.target.closest('[data-slot]');
+    if (slot && !ui.wiring) { openMenu(+slot.dataset.slot, e); return; }
+    if (ui.wiring) endWiring();
+    if (ui.sel != null) { ui.sel = null; renderWires(); }
+  });
+
+  /* ------------------------------------------------------------ IC picker */
+  const menu = $('menu');
+  function closeMenu() { menu.hidden = true; }
+  function openMenu(slot, e) {
+    const cur = sim.slots[slot] ? sim.slots[slot].type : '';
+    menu.innerHTML = `<div class="mh">Socket ${slot + 1} — choose an IC</div>` +
+      ICS_ORDER.map((id) => `<button data-ic="${id}" class="${cur === id ? 'cur' : ''}"><b>${id}</b><span>${esc(ICS[id].title)} · ${ICS[id].pins}-pin</span></button>`).join('') +
+      `<button data-ic="" class="rm">✕ Remove IC (leave empty)</button>`;
+    menu.dataset.slot = slot;
+    menu.hidden = false;
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(6, Math.min(e.clientX + 6, innerWidth - w - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(e.clientY + 6, innerHeight - h - 6)) + 'px';
+  }
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ic]');
+    if (!b) return;
+    const slot = +menu.dataset.slot, type = b.dataset.ic || null;
+    sim.setIC(slot, type); R.setSlot(slot, type); closeMenu(); touch();
+  });
+  document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
+
+  /* ------------------------------------------------------------ tooltips */
+  const tip = $('tip');
+  let tipHtml = '';
+  const levelText = (id) => {
+    const t = pos(id), v = sim.val(id), idx = sim.idx[id];
+    if (sim.conf[sim.netOf[idx]]) return '<span class="lv x">⚠ conflict (two outputs fight)</span>';
+    if (v === 1) return '<span class="lv h">HIGH (1)</span>';
+    if (v === 0) return '<span class="lv l">LOW (0)</span>';
+    const fl = t.kind === 'icpin' && sim.isFloatingInput(t.slot, t.pin);
+    return `<span class="lv f">${fl ? `floating${sim.floatHigh ? ' — TTL reads it as HIGH' : ' — reads LOW'}` : 'not driven'}</span>`;
+  };
+  function tipFor(id) {
+    const t = pos(id);
+    let head, body = '';
+    if (t.kind === 'icpin') {
+      const inst = sim.slots[t.slot], where = `Socket ${t.slot + 1} · terminal ${t.pin}`;
+      if (!inst) { head = `Terminal ${t.pin}`; body = `${where} — no IC inserted`; }
+      else {
+        const ip = Board.icPin(inst.def, t.pin);
+        if (!ip) { head = `Terminal ${t.pin}: unused`; body = `${where} — a 14-pin IC sits on terminals 1–7 and 10–16`; }
+        else {
+          const dir = inst.def.dir[ip];
+          head = `Pin ${ip}: ${nameHTML(inst.def.names[ip - 1])}`;
+          const extra = (inst.def.tips && inst.def.tips[ip]) || (dir === 'vcc' ? 'Supply +5V' : dir === 'gnd' ? 'Ground 0V' : dir === 'out' ? 'Output' : dir === 'in' ? 'Input' : '');
+          body = `${esc(extra)}<div class="mut">${where} · ${inst.type}</div>`;
+        }
+      }
+    } else { head = esc(t.label); body = esc(t.tip || ''); }
+    return `<b>${head}</b><div>${body}</div><div>${levelText(id)}</div>`;
+  }
+  function setHover(id) {
+    if (id === ui.hover) return;
+    ui.hover = id; applyHighlight(); drawTemp();
+    if (!id) { tip.hidden = true; tipHtml = ''; }
+  }
+  svg.addEventListener('pointermove', (e) => {
+    const h = e.target.closest ? e.target.closest('[data-t]') : null;
+    setHover(h ? h.dataset.t : null);
+    if (ui.hover) {
+      tip.style.left = Math.min(e.clientX + 16, innerWidth - 260) + 'px';
+      tip.style.top = (e.clientY + 18) + 'px';
+      refreshTip(); tip.hidden = false;
+    }
+  });
+  svg.addEventListener('pointerleave', () => setHover(null));
+  function refreshTip() { if (!ui.hover) return; const h = tipFor(ui.hover); if (h !== tipHtml) { tip.innerHTML = h; tipHtml = h; } }
+
+  /* ------------------------------------------------------------ toolbar */
+  let msgTimer = 0;
+  function flash(m) { const s = $('status'); s.textContent = m; s.className = 'note'; clearTimeout(msgTimer); msgTimer = setTimeout(() => { statusKey = null; }, 2500); statusKey = '\0flash'; }
+
+  $('b-clear').addEventListener('click', () => {
+    const b = $('b-clear');
+    if (!sim.wires.length) { flash('No wires to clear.'); return; }
+    if (!ui.clearArm) {
+      ui.clearArm = setTimeout(() => { ui.clearArm = 0; b.textContent = 'Clear Wires'; b.classList.remove('armed'); }, 2500);
+      b.textContent = 'Click again to confirm'; b.classList.add('armed'); return;
+    }
+    clearTimeout(ui.clearArm); ui.clearArm = 0; b.textContent = 'Clear Wires'; b.classList.remove('armed');
+    sim.clearWires(); ui.sel = null; renderWires(); touch();
+  });
+  $('c-auto').addEventListener('change', (e) => { sim.setAuto(e.target.checked); touch(); });
+  $('c-float').addEventListener('change', (e) => { sim.setFloatHigh(e.target.checked); touch(); });
+  $('c-states').addEventListener('change', (e) => { ui.pinStates = e.target.checked; cache.clear(); });
+
+  const sw = $('swatches');
+  ['auto', ...PALETTE, RED, BLACK].forEach((c) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (c === 'auto' ? ' auto sel' : ''); b.dataset.c = c; b.title = c === 'auto' ? 'Automatic colours (red = +5V, black = GND)' : 'Use this wire colour';
+    if (c !== 'auto') b.style.background = c; else b.textContent = 'A';
+    sw.appendChild(b);
+  });
+  sw.addEventListener('click', (e) => {
+    const b = e.target.closest('.swatch'); if (!b) return;
+    ui.color = b.dataset.c;
+    sw.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('sel', x === b));
+    // a selected wire is re-coloured too
+    const w = sim.wires.find((x) => x.id === ui.sel);
+    if (w && ui.color !== 'auto') { w.color = ui.color; renderWires(); touch(); }
+  });
+
+  /* ------------------------------------------------------------ modals */
+  const openModal = (id) => { $(id).hidden = false; };
+  const closeModals = () => document.querySelectorAll('.modal').forEach((m) => { m.hidden = true; });
+  document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m || e.target.closest('[data-close]')) closeModals(); }));
+
+  const jsonBox = $('json'), saveMsg = $('save-msg');
+  const say = (m, bad) => { saveMsg.textContent = m; saveMsg.className = 'muted' + (bad ? ' bad' : ''); };
+  async function copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); say(okMsg); }
+    catch (e) { jsonBox.value = text; jsonBox.select(); try { document.execCommand('copy'); say(okMsg); } catch (e2) { say('Copy failed — select the text and copy it manually.', true); } }
+  }
+  const shareLink = () => location.href.split('#')[0] + '#c=' + b64enc(JSON.stringify(sim.toJSON()));
+  function loadText(text) {
+    try { sim.fromJSON(JSON.parse(text)); syncAll(); touch(); say('Circuit loaded.'); closeModals(); }
+    catch (e) { say('Could not load: ' + e.message, true); }
+  }
+  $('b-save').addEventListener('click', () => { jsonBox.value = JSON.stringify(sim.toJSON()); say(''); openModal('m-save'); });
+  $('b-copy').addEventListener('click', () => { jsonBox.value = JSON.stringify(sim.toJSON()); copyText(jsonBox.value, 'JSON copied to clipboard.'); });
+  $('b-link').addEventListener('click', () => copyText(shareLink(), 'Share link copied. (Works when this page is hosted; from a local file send the JSON instead.)'));
+  $('b-dl').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(sim.toJSON(), null, 1)], { type: 'application/json' }));
+    a.download = 'ic-trainer-circuit.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('b-load').addEventListener('click', () => loadText(jsonBox.value.trim()));
+  $('b-file').addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => loadText(String(r.result)); r.readAsText(f); e.target.value = '';
+  });
+
+  /* cheat sheet */
+  let sheetBuilt = false;
+  function buildSheet() {
+    const pinRow = (def, p) => `<div class="pr ${def.dir[p]}"><i>${p}</i><b>${nameHTML(def.names[p - 1])}</b></div>`;
+    $('sheet-nav').innerHTML = ICS_ORDER.map((id) => `<a href="#ic-${id}" data-go="${id}">${id}</a>`).join('');
+    let h = `<div class="card-sec general"><b>Reading the kit</b><ul>
+      <li>Every IC is drawn with <b>datasheet pin numbers + names</b>. The number on the jack is the <b>socket terminal</b>.</li>
+      <li>16-pin ICs: pin n → terminal n. <b>14-pin ICs sit at the pin-1 end</b>: pins 1–7 → terminals 1–7, pins 8–14 → terminals 10–16 (VCC is on terminal 16).</li>
+      <li>A <span class="ol">bar</span> over a name means active-LOW (or a complement output). TTL: a floating input reads HIGH.</li>
+      <li>7476, 7490 and 7495 are <b>falling-edge</b> triggered (HIGH→LOW). Mono pulse <b>Lo</b> falls when you press; <b>Hi</b> falls when you release.</li>
+      <li>Display segment inputs are <b>active LOW</b>, so 7447 outputs connect straight to them.</li></ul></div>`;
+    ICS_ORDER.forEach((id) => {
+      const d = ICS[id], n = d.pins, half = n / 2;
+      let L = '', Rr = '';
+      for (let i = 1; i <= half; i++) L += pinRow(d, i);
+      for (let i = n; i > half; i--) Rr += pinRow(d, i);
+      h += `<section class="ic" id="ic-${id}"><h3><span>${id}${d.alias ? `<small> / ${d.alias}</small>` : ''}</span><em>${esc(d.title)} · ${n}-pin</em></h3>
+        <div class="ic-grid"><div class="dip"><div class="pc l">${L}</div><div class="dbody"><span>${id}</span></div><div class="pc r">${Rr}</div></div>
+        <div class="ic-txt"><p>${esc(d.info.desc)}</p><pre>${esc(d.info.table.join('\n'))}</pre>
+        <p class="mut">Supply: VCC = pin ${d.vcc} (socket terminal ${Board.termPin(d, d.vcc)}), GND = pin ${d.gnd} (terminal ${Board.termPin(d, d.gnd)}).</p>
+        <ul>${d.info.lab.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div></section>`;
+    });
+    $('sheet-body').innerHTML = h;
+    $('sheet-nav').addEventListener('click', (e) => {
+      const a = e.target.closest('[data-go]'); if (!a) return;
+      e.preventDefault(); $('ic-' + a.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    sheetBuilt = true;
+  }
+  $('b-sheet').addEventListener('click', () => { if (!sheetBuilt) buildSheet(); openModal('m-sheet'); });
+
+  /* keyboard */
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (e.key === 'Escape') { closeMenu(); closeModals(); if (ui.wiring) endWiring(); if (ui.sel != null) { ui.sel = null; renderWires(); } }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && ui.sel != null && !typing) { e.preventDefault(); deleteSelected(); }
+  });
+
+  /* ------------------------------------------------------------ per-frame rendering */
+  const cache = new Map();   // key -> last applied value (avoids touching the DOM when nothing changed)
+  const setC = (k, v, fn) => { if (cache.get(k) !== v) { cache.set(k, v); fn(v); } };
+  const sampler = { n: 0, out: new Float32Array(12), seg: [new Float32Array(8), new Float32Array(8)], clk: 0 };
+  const BCD_DISP = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+
+  function segState(d) {
+    const id = `sd${d + 1}.`, lit = new Float32Array(8);
+    Board.SEGS.forEach((s, k) => { if (sim.val(id + s) === 0) lit[k] = 1; });
+    if (sim.power && Board.BCD.some((b) => sim.isWired(id + b))) {
+      let code = 0; Board.BCD.forEach((b, k) => { if (sim.val(id + b) === 1) code |= 1 << k; });
+      const pat = BCD_DISP[code];
+      if (pat) for (const ch of pat) lit[ch.charCodeAt(0) - 97] = 1;
+    }
+    return lit;
+  }
+  function sample() {
+    sampler.n++;
+    for (let i = 0; i < 12; i++) sampler.out[i] += sim.val('out' + (i + 1)) === 1 ? 1 : 0;
+    for (let d = 0; d < 2; d++) { const l = segState(d); for (let k = 0; k < 8; k++) sampler.seg[d][k] += l[k]; }
+    sampler.clk += sim.clk.level;
+  }
+
+  function update() {
+    const P = sim.power, n = sampler.n;
+    const avg = (sum, inst) => (n ? sum / n : inst);
+    for (let i = 0; i < 12; i++) {
+      setC('lev' + i, sim.sw[i], (v) => ref.lever[i].setAttribute('y', Board.G.inputs.swY + (v ? -26 : 0)));
+      setC('li' + i, P && sim.sw[i] ? 1 : 0, (v) => { ref.ledin[i].style.opacity = v ? 1 : 0.13; });
+      const lv = P ? avg(sampler.out[i], sim.val('out' + (i + 1)) === 1 ? 1 : 0) : 0, q = Math.round(lv * 20);
+      setC('lo' + i, q, (v) => { ref.ledout[i].style.opacity = 0.13 + 0.87 * v / 20; ref.glowout[i].style.opacity = v / 20; });
+    }
+    for (let d = 0; d < 2; d++) {
+      const l = n ? null : segState(d);
+      Board.SEGS.forEach((s, k) => {
+        const lv = P ? (n ? sampler.seg[d][k] / n : l[k]) : 0, q = Math.round(lv * 10);
+        setC(`sg${d}${k}`, q, (v) => { const e = ref.seg[d][s]; e.classList.toggle('on', v >= 5); e.style.opacity = v >= 5 ? 0.45 + 0.55 * v / 10 : 1; });
+      });
+    }
+    /* jack level rings */
+    for (const t of Board.terms) {
+      const i = sim.idx[t.id], v = sim.vals[i];
+      let st = '';
+      if (ui.pinStates) {
+        if (v === null) st = t.kind === 'icpin' && sim.isFloatingInput(t.slot, t.pin) ? 'f' : '';
+        else st = sim.conf[sim.netOf[i]] ? 'x' : v ? 'h' : 'l';
+      }
+      setC('r' + t.id, st, (s) => { ref.ring[t.id].setAttribute('class', 'ring' + (s ? ' s-' + s : '')); });
+    }
+    for (const w of sim.wires) {
+      const g = ref.wireEls && ref.wireEls[w.id];
+      if (g) setC('wc' + w.id, sim.isConflict(w.a) ? 1 : 0, (v) => g.classList.toggle('cf', !!v));
+    }
+    /* clock, mono, power, badges */
+    [1, 10, 100].forEach((f) => setC('fb' + f, sim.clk.freq === f, (v) => { ref.fb[f].classList.toggle('sel', v); ref.ft[f].classList.toggle('sel', v); }));
+    setC('run', sim.clk.run, (v) => { ref.runbtn.classList.toggle('sel', v); ref.runtxt.classList.toggle('sel', v); ref.runtxt.textContent = v ? 'RUNNING' : 'STOPPED'; });
+    setC('clkled', P ? Math.round(avg(sampler.clk, sim.clk.level) * 10) : 0, (v) => { ref.clkled.style.opacity = 0.13 + 0.87 * v / 10; });
+    [0, 1].forEach((m) => setC('mb' + m, sim.mono[m], (v) => ref.mb[m].classList.toggle('down', !!v)));
+    setC('pwr', P, (v) => { ref.pwrlev.setAttribute('y', Board.G.psu.sw.y + (v ? -28 : 2)); ref.pwrled.style.opacity = v ? 1 : 0.13; });
+    for (let s = 0; s < 4; s++) {
+      const inst = sim.slots[s];
+      if (ref.np[s]) setC('np' + s, !!(inst && P && !inst.powered), (v) => { ref.np[s].style.display = v ? '' : 'none'; });
+    }
+    sampler.n = 0; sampler.out.fill(0); sampler.seg[0].fill(0); sampler.seg[1].fill(0); sampler.clk = 0;
+    updateStatus(); refreshTip();
+  }
+
+  let statusKey = null;
+  function updateStatus() {
+    const m = [];
+    if (!sim.power) m.push(['Board power is OFF — flip the POWER switch (bottom right).', 'warn']);
+    if (sim.warn.short) m.push(['⚠ Short circuit: +5V is wired to GND. All ICs are shut down — remove the wire.', 'bad']);
+    if (sim.warn.conflict && !sim.warn.short) m.push(['⚠ Output conflict: two outputs drive the same wire (shown dashed red). LOW wins.', 'bad']);
+    if (sim.warn.osc) m.push(['⚠ The circuit does not settle (feedback loop / oscillation).', 'bad']);
+    if (sim.power && !sim.warn.short && !sim.auto) {
+      sim.slots.forEach((inst, s) => {
+        if (inst && !inst.powered) m.push([`IC ${s + 1} (${inst.type}) has no power: wire VCC (pin ${inst.def.vcc}) to +5V and GND (pin ${inst.def.gnd}) to GND — or tick Auto-Power ICs.`, 'warn']);
+      });
+    }
+    const key = m.map((x) => x[0]).join('|');
+    if (key === statusKey) return;
+    if (statusKey === '\0flash' && !key) return;
+    statusKey = key;
+    const el = $('status');
+    if (!m.length) { el.textContent = 'Click a jack, then another jack to connect · click a wire, then Delete to remove it · click a socket to insert an IC'; el.className = 'hint'; }
+    else { el.innerHTML = m.slice(0, 3).map((x) => `<span class="${x[1]}">${esc(x[0])}</span>`).join(''); el.className = 'alerts'; }
+  }
+
+  /* ------------------------------------------------------------ run loop */
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(now - last, 100); last = now;
+    if (sim.power && sim.clk.run) {
+      acc += dt;
+      const half = 500 / sim.clk.freq;
+      let k = 0;
+      while (acc >= half && k < 24) { acc -= half; sim.setClock(sim.clk.level ^ 1); sample(); k++; }
+      if (k === 24) acc = 0;
+    } else acc = 0;
+    update();
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------ boot */
+  for (let s = 0; s < 4; s++) R.setSlot(s, null);
+  try {
+    const m = /^#c=(.+)$/.exec(location.hash);
+    if (m) { sim.fromJSON(JSON.parse(b64dec(m[1]))); }
+    else { const saved = localStorage.getItem(KEY); if (saved) sim.fromJSON(JSON.parse(saved)); }
+  } catch (e) { /* ignore a bad share link / stale save */ }
+  syncAll();
+  requestAnimationFrame(frame);
+  window.__sim = sim;   // handy for debugging in the browser console
+})();
+
+</script>
+</body>
+</html>
