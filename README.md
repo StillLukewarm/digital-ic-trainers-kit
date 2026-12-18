@@ -2,7 +2,7 @@
 
 A minimal, zero-dependency, browser-based **Digital IC Trainer Kit** simulator modeled after the **Micro Logics ML-222T**, built in a single standalone `index.html` file.
 
-Built to practice Computer Organization & Architecture (COA) digital electronics lab experiments without needing physical hardware—and to let classmates wire, test, and share circuits directly in the browser.
+Built to practice Computer Organization & Architecture (COA) digital electronics lab experiments without needing physical hardware and wire, test, and share circuits directly in the browser.
 
 **Live Simulator:** https://stilllukewarm.github.io/digital-ic-trainers-kit/
 
